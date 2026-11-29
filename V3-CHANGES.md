@@ -15,9 +15,20 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [ ] |
 | 4 | Admin statistics | 40 | [ ] |
 | 12 | Email fixes and a review of every app email | free | [ ] |
+| 13 | Modern train-group dialog on the admin calendar | free | [ ] |
+| 14 | Category column in the admin train-groups list | free | [ ] |
+| 15 | Client package security update | free | [x] |
+| 16 | Encrypted database backups, copies older than 60 days deleted | free | push and test run left |
+| 17 | Database files kept out of Docker builds | free | [x] |
+| 18 | Own Google sign-in for the backups | free | [x] (the test run confirms it) |
+| 19 | Server move to Ubuntu 26.04 LTS (Rebuild, same IP) | free | [ ] |
+| 20 | Smaller client image (two-stage Dockerfile) | free | [ ] |
+| 21 | Build the API on GitHub too | free | to decide |
+| 22 | Shorter publish downtime, test before stopping | free | to decide |
+| 23 | Main CSS without the extra theme | free | suggested |
 | 11 | Installable site + push notifications | 150 | waiting for the owner |
 
-Item 8 was merged into 3. Item 11 is not built unless the owner confirms it.
+Item 8 was merged into 3. Item 11 is not built unless the owner confirms it. Items 15-23 are upkeep of the server, backups and build (agreed 2026-11-28), not app features; they go in this order.
 
 ## How every item is built
 
@@ -25,7 +36,6 @@ Item 8 was merged into 3. Item 11 is not built unless the owner confirms it.
 - Testing runs on port 5099 against a new, empty database with made-up rows. Never a copy of `API/sqlite.db`, and never ports 8080 or 5173.
 - UI uses PrimeReact components and classes, or inline styles.
 - Nothing is committed until you say so. Each item is its own commit.
-- Leave `API/sqlite.db` out of commits. It's tracked in git and may hold real data; the live database is `/root/app/sqlite.db`, a different file.
 
 ---
 
@@ -243,3 +253,140 @@ On the existing admin charts page (`pages/administrator/ChartsComponent.tsx`):
 - Sections that have nothing in them are left out.
 
 **Language: always Greek (decided).** Today emails are written in the language of whoever triggered them (the trainer's or admin's browser language, sent with each request). Every app email will be built in Greek regardless of that, so no migration. The email texts still live in the translation files; only the Greek ones are used for email.
+
+## 13. Modern train-group dialog on the admin calendar (free)
+
+Clicking a session on the admin calendar (`TrainGroupAdminCalendarPage.tsx`) opens a dialog. Today it has:
+
+- No title, so nothing says which group or which day it is.
+- A fixed width of 70% of the screen (`GenericDialogComponent`), cramped on a phone.
+- A row of plain buttons: "Take attendances", and "Disable for this day" (or "Enable for this day").
+- The group's details as a greyed-out form of seven fields (title, start, duration, places, trainer, category, description).
+- The participants grid underneath, with technical columns such as "Visible in profile after".
+
+Proposed (a mockup goes to you first, as with item 2):
+
+- A header that says what this is: the group's title, the day and time ("Τρίτη 24 Νοεμβρίου · 18:00–19:00"), its category label in colour, the trainer, and booked places out of the maximum. A clear "Cancelled for this day" label when it's disabled.
+- The day's participants as the main content: each member with picture and name, recurring or one-off, lessons left, and whether attendance is taken.
+- "Take attendances" as the main action. "Disable for this day" moves aside as a quieter red action and still asks to confirm; "Enable for this day" takes its place when the day is disabled.
+- The details as a short summary instead of the greyed-out form, with an "Edit group" button that opens the group's edit page.
+- Full screen on a phone.
+
+## 14. Category column in the admin train-groups list (free)
+
+The list at Admin → Train Groups (`TrainGroupAdminPage.tsx`) doesn't show categories.
+
+- A new "Category" column with the category's coloured label, the same one as on the calendars. Empty for groups in no category.
+- Filter by one or more categories, like the trainer filter, with the colour dots, plus "Χωρίς κατηγορία".
+- Sort by category name. The column holds the category's id, so the server sorts by the name itself (`TrainGroupsController.cs`).
+- No migration.
+
+## 15. Client package security update (free)
+
+**Done.** `npm audit fix`, without `--force`, in `Client`: 101 packages updated only within the versions `package.json` already allows (React Router 6.30.1 → 6.30.6, i18next 25.5.3 → 25.10.10, i18next-http-backend 3.0.2 → 3.0.6, lodash-es 4.17.21 → 4.18.1, Vite 7.1.7 → 7.3.8 and their helpers). Only `package-lock.json` changed. All high-severity warnings are gone. The 5 left need major upgrades (React Router 7, i18next 27) or have no fixed version yet; left for later.
+
+- On your PC: run `npm install` in `Client` once, while `npm run dev` is stopped.
+- Checked with the built client against a test API on a new database: login, admin calendar, users and categories lists, moving between pages, the email editor (bold text), the profile's Medical History tab, a theme change, and Greek → English.
+
+Noticed, not changed: the rich-text editor's setup lists a "bullet" format that Quill 2 doesn't have, so the browser console shows a warning. Bullet lists still work. It was there before the update.
+
+## 16. Encrypted database backups, copies older than 60 days deleted (free)
+
+**Code done** in `.github/workflows/dbBackup.yml` and `PublishNewApp.yml`:
+
+- Each copy is encrypted on the server before it's uploaded (rclone "crypt"), with the `GDRIVE_BACKUP_PASSWORD` secret. New Drive folder `DB_Backups/Damianakos-encrypted`; the file names stay readable (`sqlite_<date>_<time>.db.bin`). Every copy keeps its own name, so nothing is overwritten.
+- The twice-a-day job deletes copies older than 60 days, and only after a successful upload, so recent copies always stay. The old unencrypted copies in `DB_Backups/Damianakos` follow the same 60 days: the first run moves the old ones to the Drive bin (kept 30 days, and it still counts toward the 15 GB).
+- The job now fails (red, with GitHub's email) when the password secret is missing, the upload fails, or old copies can't be deleted. Before, it always reported success.
+- Publish: uploads an encrypted copy while the site is stopped. If that fails, the publish carries on and is marked failed at the end. A new server restores the newest encrypted copy.
+
+Your steps:
+
+1. **Done 2026-11-29.** The password is in the `GDRIVE_BACKUP_PASSWORD` secret, the name both workflows now use. GitHub never shows a secret again after it's saved, so keep the password in your password manager too and give the owner a copy. Without it no copy can be opened, so never change or lose it. Letters and digits only: a `'` in it would break the script.
+2. Commit and push, then Actions → "Backup SQLite Database to Google Drive" → Run workflow. It must end green, and `Damianakos-encrypted` must show a `.bin` file. This run is also the first real test of item 18.
+3. Empty the Drive bin if you want the space back sooner.
+4. Test that a copy opens (item 18, step C8). The Rebuild (item 19) restores from these copies, so this has to work first.
+
+GitHub pauses scheduled workflows in a public repository after 60 days without activity. If that happens, re-enable the backup under Actions.
+
+Scheduled runs start late: since October, 3 to 10 hours after the set 03:00 and 15:00 UTC (GitHub may delay scheduled runs). None were skipped. When you need a fresh copy, as before the Rebuild, run it by hand.
+
+## 17. Database files kept out of Docker builds (free)
+
+**Done.** `.dockerignore` now skips `**/*.db`, so a database file is never sent into a Docker build (on the server, the build folder is the one that holds `sqlite.db`).
+
+## 18. Own Google sign-in for the backups (free)
+
+rclone's shared Google sign-in is being retired (no date announced yet); after that, backups would stop. The owner is needed twice: once to add you, once to approve the sign-in.
+
+**Done 2026-11-29.** You created the Desktop client in the Gmail project, enabled the Drive API, and put the new rclone config in the `RCLONE_CONFIG` secret. The project was already published ("In production"), so the sign-in doesn't expire after 7 days. Google's verification isn't needed: an unverified app shows the "Google hasn't verified this app" warning at sign-in and is limited to 100 users, and here only the owner signs in, once. The test run in item 16 (step 2) confirms it works.
+
+- Google shows a client secret in full only once, when it's created, and GitHub never shows a secret again. So the `GDRIVE_CLIENT_ID` and `GDRIVE_CLIENT_SECRET` secrets can't be read back as a copy. Keep the ID and secret in your password manager. Both are also inside `gymcrm-rclone.conf`.
+- The sign-in keeps working while the backups use it. It ends if the owner removes the app's access in their Google account, or after six months without use (Google then also deletes the client). A change of the owner's Google password doesn't end it.
+- That password change does end the app's own email sign-in (Google ends Gmail access on a password change). After one, press the Google button on the admin page again, or the app stops sending emails.
+- The steps below stay for the record, in case the sign-in ever has to be redone. Step C8 is still to do, after the test run.
+
+A. **Owner, once:** console.cloud.google.com → the project with the Gmail client → IAM & Admin → IAM → Grant access → your Google address → role Editor (Owner if something stays greyed out for you).
+
+B. **You, in that project:**
+
+1. APIs & Services → Library → "Google Drive API" → Enable.
+2. Google Auth Platform → Data Access → Add or remove scopes: the three rclone lists (`docs`, `drive`, `drive.metadata.readonly`) → Save.
+3. Audience: if it says "Testing", press Publish app and confirm (in Testing, sign-ins expire after 7 days). If Publish is greyed out, fill in the home page and privacy policy links under Branding first. This screen also covers the Gmail client in the same project.
+4. Clients → Create client → Desktop app → Create. Copy the client ID and client secret.
+
+C. **On your PC, with the owner there for the sign-in:**
+
+1. Install rclone: `winget install Rclone.Rclone`, or the Windows zip from rclone.org/downloads.
+2. `rclone config --config "$HOME\gymcrm-rclone.conf"` → `n` → name `gdrive` (exactly this) → storage `drive` → paste the client ID and secret → scope `1` (full access) → Enter for the rest → "Use web browser to automatically authenticate?" `y`.
+3. In the browser, pick the owner's Google account (the one whose Drive holds `DB_Backups`). On "Google hasn't verified this app": Advanced → Go to … (unsafe) → Allow. Back in the terminal: Shared Drive `n`, keep `y`, quit `q`.
+4. Check: `rclone lsd gdrive:DB_Backups --config "$HOME\gymcrm-rclone.conf"` lists `Damianakos`.
+5. Copy it for GitHub: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\gymcrm-rclone.conf")) | Set-Clipboard`, then update the `RCLONE_CONFIG` secret with it.
+6. Run the backup workflow by hand: green, and a new `.bin` file.
+7. Keep `gymcrm-rclone.conf` somewhere safe and never in the repo folder: it opens the owner's whole Drive.
+8. Test that a copy opens: `rclone config --config "$HOME\gymcrm-rclone.conf"` → `n` → name `dbbackups` → storage `crypt` → remote `gdrive:DB_Backups/Damianakos-encrypted` → filename encryption `off` → Enter → password `y` and type the `GDRIVE_BACKUP_PASSWORD` password → password2: leave blank → keep. Then `rclone md5sum --download dbbackups: --config "$HOME\gymcrm-rclone.conf"` prints one line per copy. A wrong password gives an error instead.
+
+Not worth it: a Google button in the admin pages for this. It's needed once (published sign-ins don't expire while the backups use them), the backup runs outside the app, and the app would then hold a key to the owner's whole Drive.
+
+## 19. Server move to Ubuntu 26.04 LTS (free)
+
+DigitalOcean Rebuild: a fresh 26.04 on the same Droplet. It keeps the IP address, so no DNS change at Papaki, but it erases the disk. The publish already sets up an empty server: it installs Docker, gets the code, restores the newest database copy and gets a new certificate.
+
+First:
+
+- Items 16 and 18 working, and a copy tested.
+- The publish switched to `docker compose` (v2) and BuildKit: two packages and three lines in `PublishNewApp.yml`. Ubuntu 26.04 has no old `docker-compose`.
+
+Then, in one sitting:
+
+1. Check which key the publish logs in with (the `SSH_PRIVATE_KEY` secret). After a Rebuild, only the SSH key picked when the Droplet was created comes back (DigitalOcean's docs don't spell this out; that's what users report). If GitHub's key was added by hand later, save a copy of `/root/.ssh/authorized_keys` and add it again through the Droplet Console before the first publish. Your own PC will warn that the server's fingerprint changed; `ssh-keygen -R <the IP>` clears that.
+2. Run the backup workflow, and download one copy to your PC (outside the repo folder).
+3. Take a DigitalOcean snapshot (a few cents a day; delete it once all is well).
+4. Rebuild with Ubuntu 26.04 LTS.
+5. Run the publish.
+6. Check the site, a login, and that the next scheduled backup is green.
+
+A full step-by-step comes before you start.
+
+## 20. Smaller client image (two-stage Dockerfile) (free)
+
+- Stage 1 builds as today (Node, `npm ci`, `vite build`). Stage 2 keeps only the built `dist` folder behind a small web server on port 8080 that answers app pages with `index.html`, so links and refresh keep working.
+- The image loses Node, about 280 npm packages and the source code, and uses less memory on the server.
+- Nothing else changes, because the app calls `/api/` on its own address.
+
+## 21. Build the API on GitHub too (free, to decide)
+
+- GitHub builds the API image as it does the client, and pushes it to Docker Hub. The server only downloads and starts it: no 3-minute build there, a shorter stop, no memory squeeze during a publish, and going back to the last working version means starting the previous image.
+- The keys must not be inside the image. Today the publish writes them into `API/appsettings.json` before building. Instead, the image is built with the placeholders; the publish writes the keys to a file next to `docker-compose.yml` that only root can read, and Docker Compose hands them to the API as environment variables at start (`TokenSettings__SecretKey`, `Gmail__ClientId`, … replace the `appsettings.json` values). No code change.
+- The image can then be public like the client's (the code is public anyway). Docker Hub's free plan also has one private repository.
+
+## 22. Shorter publish downtime, test before stopping (free, to decide)
+
+Today the site is down about 4 minutes, mostly while the API builds. Goal: download and check everything while the site still runs (including `nginx -t` on the new nginx), then stop and start in well under a minute. Two ways:
+
+- Item 21, so nothing is built on the server (preferred).
+- A 2 GB swap file, so the server can build next to the running site. DigitalOcean's current swap guide covers Droplets and suggests swappiness 10.
+
+## 23. Main CSS without the extra theme (free, suggested)
+
+- `GenericDialogComponent.tsx` imports the whole saga-blue theme (about 223 KB) into the main CSS, on top of the theme each visitor picked. Remove that import and check dialogs in a few themes.
+- Optional tidy-up: delete themes you don't offer (56 themes, 29 MB in `Client/public/themes`). Visitors only ever download the one they picked.

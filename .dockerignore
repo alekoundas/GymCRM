@@ -21,6 +21,7 @@
 **/obj
 **/secrets.dev.yaml
 **/values.dev.yaml
+**/*.db
 **/sqlite.db-shm
 **/sqlite.db-wal
 LICENSE

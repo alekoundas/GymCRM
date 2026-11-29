@@ -18,6 +18,7 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m  # The default is 10m. The first run moves several hundred old copies to the bin.
           script: |
             # Update and install latest rclone version
             echo "[INFO]: Installing latest rclone version"
@@ -28,6 +29,21 @@ jobs:
             mkdir -p ~/.config/rclone
             echo "${{ secrets.RCLONE_CONFIG }}" | base64 -d > ~/.config/rclone/rclone.conf
 
+            # Each copy is encrypted on the server before it is uploaded (rclone "crypt"), with the
+            # GDRIVE_BACKUP_PASSWORD secret, so Google only stores scrambled files. The names stay readable:
+            # sqlite_<date>_<time>.db.bin. Without that password no copy can be opened again, so keep
+            # it outside GitHub too, and never change it. PublishNewApp.yml uses the same folder.
+            # The password goes in single quotes below: letters and digits only.
+            BACKUP_PASSWORD='${{ secrets.GDRIVE_BACKUP_PASSWORD }}'
+            if [ -z "$BACKUP_PASSWORD" ]; then
+              echo "[ERROR]: The GDRIVE_BACKUP_PASSWORD secret is missing. No backup was made."
+              exit 1
+            fi
+            export RCLONE_CONFIG_DBBACKUPS_TYPE=crypt
+            export RCLONE_CONFIG_DBBACKUPS_REMOTE=gdrive:/DB_Backups/Damianakos-encrypted
+            export RCLONE_CONFIG_DBBACKUPS_FILENAME_ENCRYPTION=off
+            export RCLONE_CONFIG_DBBACKUPS_PASSWORD=$(echo "$BACKUP_PASSWORD" | rclone obscure -)
+
             # Navigate to the app directory
             cd /root/app
 
@@ -37,21 +53,31 @@ jobs:
               exit 1
             fi
 
-            # Create the Google Drive directory if it doesn't exist
-            echo "[INFO]: Ensuring Google Drive directory exists"
-            rclone mkdir gdrive:/DB_Backups/Damianakos/
+            # Upload a copy taken first, so the file can't change halfway through the upload.
+            # Every copy keeps its own dated name, so an upload never overwrites an older copy.
+            NAME=sqlite_$(date +%Y%m%d_%H%M%S).db
+            COPY=$(mktemp)
+            cp sqlite.db "$COPY"
+            echo "[INFO]: Uploading $NAME (encrypted) to Google Drive"
+            if ! rclone copyto "$COPY" "dbbackups:$NAME" -v; then
+              rm -f "$COPY"
+              echo "[ERROR]: The upload failed. No old copies were deleted."
+              exit 1
+            fi
+            rm -f "$COPY"
 
-            # Check if sqlite.db exists on Google Drive and rename it
-            if rclone ls gdrive:/DB_Backups/Damianakos/sqlite.db >/dev/null 2>&1; then
-              echo "[INFO]: Renaming sqlite.db on Google Drive"
-              DATE=$(date +%Y%m%d_%H%M%S)
-              rclone moveto gdrive:/DB_Backups/Damianakos/sqlite.db gdrive:/DB_Backups/Damianakos/sqlite_${DATE}.db --ignore-errors -v
-            else
-              echo "[INFO]: sqlite.db not found on Google Drive, skipping rename"
+            # Delete copies older than 60 days. This runs only after a successful upload, so the
+            # recent copies always stay, even if uploads stop working for a while.
+            # Google Drive moves them to its bin first, where they stay for 30 days.
+            echo "[INFO]: Deleting copies older than 60 days"
+            if ! rclone delete dbbackups: --include "sqlite_*.db" --min-age 60d -v; then
+              echo "[ERROR]: The new copy is uploaded, but old copies could not be deleted."
+              exit 1
             fi
 
-            # Upload local sqlite.db to Google Drive
-            echo "[INFO]: Uploading local sqlite.db to Google Drive"
-            rclone copy sqlite.db gdrive:/DB_Backups/Damianakos/ --ignore-errors -v
+            # The unencrypted copies made before the change go by the same 60 days. Once that folder
+            # is empty (early 2027), these lines can be removed. A missing folder is not an error.
+            echo "[INFO]: Deleting unencrypted copies older than 60 days"
+            rclone delete gdrive:/DB_Backups/Damianakos --max-depth 1 --include "sqlite*.db" --min-age 60d -v || echo "[INFO]: Nothing deleted in the old folder."
 
             echo "[INFO]: Database backup completed successfully"

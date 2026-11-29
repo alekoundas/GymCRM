@@ -10,7 +10,7 @@ jobs:
     steps:
       # Check out the repository code
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
 
 
@@ -18,7 +18,7 @@ jobs:
       # asdasd
       # Log in to Docker Hub
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
@@ -36,9 +36,6 @@ jobs:
       # Deploy to DigitalOcean Droplet using SSH
       - name: Deploy to DigitalOcean Droplet
         uses: appleboy/ssh-action@v1.0.3
-        env:  # NEW: Pass Docker creds as env vars (securely from secrets)
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}  
@@ -81,7 +78,9 @@ jobs:
               git fetch origin master
               git checkout master
             else
-              git pull origin master
+              # fetch, not pull: the sed lines below edit tracked files on every publish, so the next
+              # pull refused to merge them. The reset puts the server on master either way.
+              git fetch origin master
               git reset --hard origin/master
             fi
 
@@ -142,27 +141,42 @@ jobs:
 
 
 
-            # Clone DB file
+            # Back up the database, or on a new server, bring back the newest copy
             echo "[INFO]: Setting up rclone config"
             mkdir -p ~/.config/rclone
             echo "${{ secrets.RCLONE_CONFIG }}" | base64 -d > ~/.config/rclone/rclone.conf
 
-            # Check if local sqlite.db exists before renaming and uploading
+            # The encrypted backup folder, set up as in dbBackup.yml (the notes are there).
+            BACKUP_PASSWORD='${{ secrets.GDRIVE_BACKUP_PASSWORD }}'
+            export RCLONE_CONFIG_DBBACKUPS_TYPE=crypt
+            export RCLONE_CONFIG_DBBACKUPS_REMOTE=gdrive:/DB_Backups/Damianakos-encrypted
+            export RCLONE_CONFIG_DBBACKUPS_FILENAME_ENCRYPTION=off
+            export RCLONE_CONFIG_DBBACKUPS_PASSWORD=$(echo "$BACKUP_PASSWORD" | rclone obscure -)
+
             if [ -f sqlite.db ]; then
-              echo "[INFO]: Local sqlite.db found, proceeding with rename and upload"
-              
-              # Rename sqlite.db on Google Drive to include date
-              echo "[INFO]: Renaming sqlite.db on Google Drive"
-              DATE=$(date +%Y%m%d_%H%M%S)
-              rclone moveto gdrive:/DB_Backups/Damianakos/sqlite.db gdrive:/DB_Backups/Damianakos/sqlite_${DATE}.db
-              
-              # Copy local sqlite.db to Google Drive
-              echo "[INFO]: Uploading local sqlite.db to Google Drive"
-              rclone copy sqlite.db gdrive:/DB_Backups/Damianakos/
-              
+              # The site is stopped here, so the file is complete. A failed upload doesn't stop the
+              # publish (the site has to come back); the run is marked failed at the very end instead.
+              NAME=sqlite_$(date +%Y%m%d_%H%M%S).db
+              COPY=$(mktemp)
+              cp sqlite.db "$COPY"
+              echo "[INFO]: Uploading $NAME (encrypted) to Google Drive"
+              if [ -z "$BACKUP_PASSWORD" ] || ! rclone copyto "$COPY" "dbbackups:$NAME" -v; then
+                echo "[INFO]: Error: the backup failed (is the GDRIVE_BACKUP_PASSWORD secret set?). The publish carries on."
+                BACKUP_FAILED=yes
+              fi
+              rm -f "$COPY"
             else
+              # A new server: download the newest copy. The dated names sort oldest to newest.
               echo "[INFO]: Download db from gdrive"
-              rclone copy gdrive:/DB_Backups/Damianakos/sqlite.db /root/app/
+              if [ -z "$BACKUP_PASSWORD" ]; then
+                echo "[INFO]: Error: the GDRIVE_BACKUP_PASSWORD secret is missing!"
+                exit 1
+              fi
+              LATEST=$(rclone lsf dbbackups: --files-only --include "sqlite_*.db" | LC_ALL=C sort | tail -n 1)
+              if [ -n "$LATEST" ]; then
+                echo "[INFO]: Newest copy: $LATEST"
+                rclone copyto dbbackups:$LATEST /root/app/sqlite.db -v
+              fi
               if [ ! -f sqlite.db ]; then
                 echo "[INFO]: Error: sqlite.db not found!"
                 exit 1
@@ -186,9 +200,7 @@ jobs:
 
             # asdasd
             
-            # Log in to Docker Hub for private Client pull
-            echo "[INFO]: Logging in to Docker Hub for private image pulls."
-            echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
+            # No Docker Hub login on the server: the client image is public and downloads without one.
 
             # Build API locally + pull Client + start (uses --build)
             echo "[INFO]: Building API and pulling/starting services."
@@ -238,6 +250,7 @@ jobs:
             echo "[INFO]: Running now:"
             git log -1 --format="%h %s"
             docker exec Nginx nginx -v
+            docker exec Certbot certbot --version
             docker exec Api dotnet --list-runtimes
 
 
@@ -259,3 +272,9 @@ jobs:
             # Clean up unused Docker resources
             echo "[INFO]: Cleaning up Docker resources."
             docker system prune -f
+
+            # The site is up again. A failed backup still turns this run red, so it gets noticed.
+            if [ -n "$BACKUP_FAILED" ]; then
+              echo "[INFO]: Error: the site is running, but the database backup failed (see above)."
+              exit 1
+            fi
