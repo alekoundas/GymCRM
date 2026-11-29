@@ -18,9 +18,9 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 13 | Modern train-group dialog on the admin calendar | free | [ ] |
 | 14 | Category column in the admin train-groups list | free | [ ] |
 | 15 | Client package security update | free | [x] |
-| 16 | Encrypted database backups, copies older than 60 days deleted | free | push and test run left |
+| 16 | Encrypted database backups, copies older than 60 days deleted | free | zip version: push and test run left |
 | 17 | Database files kept out of Docker builds | free | [x] |
-| 18 | Own Google sign-in for the backups | free | [x] (the test run confirms it) |
+| 18 | Own Google sign-in for the backups | free | [x] |
 | 19 | Server move to Ubuntu 26.04 LTS (Rebuild, same IP) | free | [ ] |
 | 20 | Smaller client image (two-stage Dockerfile) | free | [ ] |
 | 21 | Build the API on GitHub too | free | to decide |
@@ -294,21 +294,32 @@ Noticed, not changed: the rich-text editor's setup lists a "bullet" format that 
 
 **Code done** in `.github/workflows/dbBackup.yml` and `PublishNewApp.yml`:
 
-- Each copy is encrypted on the server before it's uploaded (rclone "crypt"), with the `GDRIVE_BACKUP_PASSWORD` secret. New Drive folder `DB_Backups/Damianakos-encrypted`; the file names stay readable (`sqlite_<date>_<time>.db.bin`). Every copy keeps its own name, so nothing is overwritten.
+- Each copy is a password-protected zip (AES-256, made with 7-Zip on the server); the password is the `GDRIVE_BACKUP_PASSWORD` secret. The zip is `sqlite_<date>_<time>.zip` with `sqlite_<date>_<time>.db` inside, in the Drive folder `DB_Backups/Damianakos-encrypted`. Each copy is uploaded once under its own dated name: nothing is renamed or overwritten, and the newest copy is the one with the latest date.
+- Changed on 2026-11-29 from rclone's own encryption (`.db.bin` files, which only rclone can open). The one `.bin` from the first run goes with the 60-day rule.
 - The twice-a-day job deletes copies older than 60 days, and only after a successful upload, so recent copies always stay. The old unencrypted copies in `DB_Backups/Damianakos` follow the same 60 days: the first run moves the old ones to the Drive bin (kept 30 days, and it still counts toward the 15 GB).
-- The job now fails (red, with GitHub's email) when the password secret is missing, the upload fails, or old copies can't be deleted. Before, it always reported success.
-- Publish: uploads an encrypted copy while the site is stopped. If that fails, the publish carries on and is marked failed at the end. A new server restores the newest encrypted copy.
+- The job now fails (red, with GitHub's email) when the password secret is missing, the zip or the upload fails, or old copies can't be deleted. Before, it always reported success.
+- Publish: installs 7-Zip and uploads a zip while the site is stopped. If that fails, the publish carries on and is marked failed at the end. A new server downloads the newest zip and unzips it as `sqlite.db`.
 
 Your steps:
 
 1. **Done 2026-11-29.** The password is in the `GDRIVE_BACKUP_PASSWORD` secret, the name both workflows now use. GitHub never shows a secret again after it's saved, so keep the password in your password manager too and give the owner a copy. Without it no copy can be opened, so never change or lose it. Letters and digits only: a `'` in it would break the script.
-2. Commit and push, then Actions → "Backup SQLite Database to Google Drive" → Run workflow. It must end green, and `Damianakos-encrypted` must show a `.bin` file. This run is also the first real test of item 18.
-3. Empty the Drive bin if you want the space back sooner.
-4. Test that a copy opens (item 18, step C8). The Rebuild (item 19) restores from these copies, so this has to work first.
+2. **Done 2026-11-29: green**, still with the `.bin` version. The first copy is `sqlite_20261129_132101.db.bin` (about 17 MB). 72 old unencrypted copies (named 16 August to 1 October) went to the Drive bin; the folder held nothing older. The rest go as they pass 60 days, so the old folder is empty by the end of January 2027.
+3. Commit and push the zip version, then run the backup by hand again. It must end green, with a `.zip` next to the `.bin`. That first run also installs 7-Zip on the server.
+4. Empty the Drive bin if you want the space back sooner.
+5. Open a copy (below). The Rebuild (item 19) restores from these copies, so this has to work first.
+
+**Open a copy in DBeaver** (this is also the restore test):
+
+- Get the zip: download it from the Drive folder in the browser, or with rclone: `rclone copy gdrive:DB_Backups/Damianakos-encrypted/<name>.zip "$HOME\gymcrm-restore" --config "$HOME\gymcrm-rclone.conf"` (`rclone lsf` with the same folder lists the names). The Drive is the owner's, so the browser needs the owner's sign-in, unless the owner shares the `Damianakos-encrypted` folder with your own Google account once; then it's under "Shared with me".
+- Unzip it with 7-Zip: right-click → 7-Zip → Extract Here (on Windows 11, under "Show more options"), then type the password. Windows' own Extract All can't open encrypted zips; 7-Zip or WinRAR can.
+- DBeaver: Database → New Database Connection → SQLite → Next → set Path to the `.db` file → Finish. In an SQL editor, `PRAGMA integrity_check;` should answer `ok`.
+- When done, delete the zip and the `.db`, and empty the Recycle Bin: they hold members' personal data and medical history. Never put them in the repo folder.
 
 GitHub pauses scheduled workflows in a public repository after 60 days without activity. If that happens, re-enable the backup under Actions.
 
 Scheduled runs start late: since October, 3 to 10 hours after the set 03:00 and 15:00 UTC (GitHub may delay scheduled runs). None were skipped. When you need a fresh copy, as before the Rebuild, run it by hand.
+
+Noticed, not changed: SQLite keeps the newest changes in a side file inside the API container until it merges them into `sqlite.db`, and the backup copies only `sqlite.db`. So a copy taken while the site runs can miss the latest changes, and rarely a copy taken mid-merge is damaged. The publish copy is complete, because it's taken after a clean stop.
 
 ## 17. Database files kept out of Docker builds (free)
 
@@ -318,12 +329,12 @@ Scheduled runs start late: since October, 3 to 10 hours after the set 03:00 and 
 
 rclone's shared Google sign-in is being retired (no date announced yet); after that, backups would stop. The owner is needed twice: once to add you, once to approve the sign-in.
 
-**Done 2026-11-29.** You created the Desktop client in the Gmail project, enabled the Drive API, and put the new rclone config in the `RCLONE_CONFIG` secret. The project was already published ("In production"), so the sign-in doesn't expire after 7 days. Google's verification isn't needed: an unverified app shows the "Google hasn't verified this app" warning at sign-in and is limited to 100 users, and here only the owner signs in, once. The test run in item 16 (step 2) confirms it works.
+**Done 2026-11-29.** You created the Desktop client in the Gmail project, enabled the Drive API, and put the new rclone config in the `RCLONE_CONFIG` secret. The project was already published ("In production"), so the sign-in doesn't expire after 7 days. Google's verification isn't needed: an unverified app shows the "Google hasn't verified this app" warning at sign-in and is limited to 100 users, and here only the owner signs in, once. The test run on 2026-11-29 was green: the new sign-in uploaded, and it could see and delete the copies made with the old one.
 
 - Google shows a client secret in full only once, when it's created, and GitHub never shows a secret again. So the `GDRIVE_CLIENT_ID` and `GDRIVE_CLIENT_SECRET` secrets can't be read back as a copy. Keep the ID and secret in your password manager. Both are also inside `gymcrm-rclone.conf`.
 - The sign-in keeps working while the backups use it. It ends if the owner removes the app's access in their Google account, or after six months without use (Google then also deletes the client). A change of the owner's Google password doesn't end it.
 - That password change does end the app's own email sign-in (Google ends Gmail access on a password change). After one, press the Google button on the admin page again, or the app stops sending emails.
-- The steps below stay for the record, in case the sign-in ever has to be redone. Step C8 is still to do, after the test run.
+- The steps below stay for the record, in case the sign-in ever has to be redone.
 
 A. **Owner, once:** console.cloud.google.com → the project with the Gmail client → IAM & Admin → IAM → Grant access → your Google address → role Editor (Owner if something stays greyed out for you).
 
@@ -341,9 +352,8 @@ C. **On your PC, with the owner there for the sign-in:**
 3. In the browser, pick the owner's Google account (the one whose Drive holds `DB_Backups`). On "Google hasn't verified this app": Advanced → Go to … (unsafe) → Allow. Back in the terminal: Shared Drive `n`, keep `y`, quit `q`.
 4. Check: `rclone lsd gdrive:DB_Backups --config "$HOME\gymcrm-rclone.conf"` lists `Damianakos`.
 5. Copy it for GitHub: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\gymcrm-rclone.conf")) | Set-Clipboard`, then update the `RCLONE_CONFIG` secret with it.
-6. Run the backup workflow by hand: green, and a new `.bin` file.
+6. Run the backup workflow by hand: green, and a new `.zip` file.
 7. Keep `gymcrm-rclone.conf` somewhere safe and never in the repo folder: it opens the owner's whole Drive.
-8. Test that a copy opens: `rclone config --config "$HOME\gymcrm-rclone.conf"` → `n` → name `dbbackups` → storage `crypt` → remote `gdrive:DB_Backups/Damianakos-encrypted` → filename encryption `off` → Enter → password `y` and type the `GDRIVE_BACKUP_PASSWORD` password → password2: leave blank → keep. Then `rclone md5sum --download dbbackups: --config "$HOME\gymcrm-rclone.conf"` prints one line per copy. A wrong password gives an error instead.
 
 Not worth it: a Google button in the admin pages for this. It's needed once (published sign-ins don't expire while the backups use them), the backup runs outside the app, and the app would then hold a key to the owner's whole Drive.
 

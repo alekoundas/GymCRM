@@ -24,14 +24,20 @@ jobs:
             echo "[INFO]: Installing latest rclone version"
             curl https://rclone.org/install.sh | bash
 
+            # 7-Zip makes the password-protected zips. Installed once; the publish installs it too.
+            if ! command -v 7z >/dev/null; then
+              echo "[INFO]: Installing 7-Zip"
+              apt-get update -qq
+              apt-get install -y 7zip
+            fi
+
             # Set up rclone config
             echo "[INFO]: Setting up rclone config"
             mkdir -p ~/.config/rclone
             echo "${{ secrets.RCLONE_CONFIG }}" | base64 -d > ~/.config/rclone/rclone.conf
 
-            # Each copy is encrypted on the server before it is uploaded (rclone "crypt"), with the
-            # GDRIVE_BACKUP_PASSWORD secret, so Google only stores scrambled files. The names stay readable:
-            # sqlite_<date>_<time>.db.bin. Without that password no copy can be opened again, so keep
+            # Each copy goes up as its own zip, locked with the GDRIVE_BACKUP_PASSWORD secret (AES-256;
+            # opens with 7-Zip or WinRAR). Without that password no copy can be opened again, so keep
             # it outside GitHub too, and never change it. PublishNewApp.yml uses the same folder.
             # The password goes in single quotes below: letters and digits only.
             BACKUP_PASSWORD='${{ secrets.GDRIVE_BACKUP_PASSWORD }}'
@@ -39,10 +45,7 @@ jobs:
               echo "[ERROR]: The GDRIVE_BACKUP_PASSWORD secret is missing. No backup was made."
               exit 1
             fi
-            export RCLONE_CONFIG_DBBACKUPS_TYPE=crypt
-            export RCLONE_CONFIG_DBBACKUPS_REMOTE=gdrive:/DB_Backups/Damianakos-encrypted
-            export RCLONE_CONFIG_DBBACKUPS_FILENAME_ENCRYPTION=off
-            export RCLONE_CONFIG_DBBACKUPS_PASSWORD=$(echo "$BACKUP_PASSWORD" | rclone obscure -)
+            FOLDER=gdrive:/DB_Backups/Damianakos-encrypted
 
             # Navigate to the app directory
             cd /root/app
@@ -53,24 +56,32 @@ jobs:
               exit 1
             fi
 
-            # Upload a copy taken first, so the file can't change halfway through the upload.
-            # Every copy keeps its own dated name, so an upload never overwrites an older copy.
-            NAME=sqlite_$(date +%Y%m%d_%H%M%S).db
-            COPY=$(mktemp)
-            cp sqlite.db "$COPY"
-            echo "[INFO]: Uploading $NAME (encrypted) to Google Drive"
-            if ! rclone copyto "$COPY" "dbbackups:$NAME" -v; then
-              rm -f "$COPY"
+            # Zip a copy taken first, so the file can't change halfway through. Every copy keeps its
+            # own dated name (sqlite_<date>_<time>.zip, with sqlite_<date>_<time>.db inside), so an
+            # upload never renames or overwrites an older copy.
+            NAME=sqlite_$(date +%Y%m%d_%H%M%S)
+            WORK=$(mktemp -d) || exit 1
+            cp sqlite.db "$WORK/$NAME.db"
+            echo "[INFO]: Zipping $NAME.db with the password"
+            if ! (cd "$WORK" && 7z a -tzip -mem=AES256 -bsp0 -p"$BACKUP_PASSWORD" "$NAME.zip" "$NAME.db"); then
+              rm -rf "$WORK"
+              echo "[ERROR]: The zip could not be made. No old copies were deleted."
+              exit 1
+            fi
+            echo "[INFO]: Uploading $NAME.zip to Google Drive"
+            if ! rclone copyto "$WORK/$NAME.zip" "$FOLDER/$NAME.zip" -v; then
+              rm -rf "$WORK"
               echo "[ERROR]: The upload failed. No old copies were deleted."
               exit 1
             fi
-            rm -f "$COPY"
+            rm -rf "$WORK"
 
             # Delete copies older than 60 days. This runs only after a successful upload, so the
             # recent copies always stay, even if uploads stop working for a while.
-            # Google Drive moves them to its bin first, where they stay for 30 days.
+            # Google Drive moves them to its bin first, where they stay for 30 days. The pattern also
+            # covers the one .bin copy made before the switch to zips.
             echo "[INFO]: Deleting copies older than 60 days"
-            if ! rclone delete dbbackups: --include "sqlite_*.db" --min-age 60d -v; then
+            if ! rclone delete "$FOLDER" --max-depth 1 --include "sqlite_*" --min-age 60d -v; then
               echo "[ERROR]: The new copy is uploaded, but old copies could not be deleted."
               exit 1
             fi

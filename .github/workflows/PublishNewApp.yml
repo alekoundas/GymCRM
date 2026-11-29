@@ -55,7 +55,7 @@ jobs:
             # Update and install required packages
             echo "[INFO]: Updating system and installing dependencies..."
             apt-get update
-            apt-get install -y git docker.io docker-compose curl net-tools rclone
+            apt-get install -y git docker.io docker-compose curl net-tools rclone 7zip
 
 
             # Ensure Docker service is running and enabled
@@ -146,37 +146,44 @@ jobs:
             mkdir -p ~/.config/rclone
             echo "${{ secrets.RCLONE_CONFIG }}" | base64 -d > ~/.config/rclone/rclone.conf
 
-            # The encrypted backup folder, set up as in dbBackup.yml (the notes are there).
+            # The password-protected zips, as in dbBackup.yml (the notes are there).
             BACKUP_PASSWORD='${{ secrets.GDRIVE_BACKUP_PASSWORD }}'
-            export RCLONE_CONFIG_DBBACKUPS_TYPE=crypt
-            export RCLONE_CONFIG_DBBACKUPS_REMOTE=gdrive:/DB_Backups/Damianakos-encrypted
-            export RCLONE_CONFIG_DBBACKUPS_FILENAME_ENCRYPTION=off
-            export RCLONE_CONFIG_DBBACKUPS_PASSWORD=$(echo "$BACKUP_PASSWORD" | rclone obscure -)
+            FOLDER=gdrive:/DB_Backups/Damianakos-encrypted
 
             if [ -f sqlite.db ]; then
-              # The site is stopped here, so the file is complete. A failed upload doesn't stop the
+              # The site is stopped here, so the file is complete. A failed backup doesn't stop the
               # publish (the site has to come back); the run is marked failed at the very end instead.
-              NAME=sqlite_$(date +%Y%m%d_%H%M%S).db
-              COPY=$(mktemp)
-              cp sqlite.db "$COPY"
-              echo "[INFO]: Uploading $NAME (encrypted) to Google Drive"
-              if [ -z "$BACKUP_PASSWORD" ] || ! rclone copyto "$COPY" "dbbackups:$NAME" -v; then
+              NAME=sqlite_$(date +%Y%m%d_%H%M%S)
+              WORK=$(mktemp -d)
+              echo "[INFO]: Uploading $NAME.zip to Google Drive"
+              if [ -n "$BACKUP_PASSWORD" ] && [ -n "$WORK" ] &&
+                 cp sqlite.db "$WORK/$NAME.db" &&
+                 (cd "$WORK" && 7z a -tzip -mem=AES256 -bsp0 -p"$BACKUP_PASSWORD" "$NAME.zip" "$NAME.db") &&
+                 rclone copyto "$WORK/$NAME.zip" "$FOLDER/$NAME.zip" -v; then
+                echo "[INFO]: Backup uploaded."
+              else
                 echo "[INFO]: Error: the backup failed (is the GDRIVE_BACKUP_PASSWORD secret set?). The publish carries on."
                 BACKUP_FAILED=yes
               fi
-              rm -f "$COPY"
+              rm -rf "$WORK"
             else
-              # A new server: download the newest copy. The dated names sort oldest to newest.
+              # A new server: download the newest zip and unzip it as sqlite.db. The dated names sort
+              # oldest to newest.
               echo "[INFO]: Download db from gdrive"
               if [ -z "$BACKUP_PASSWORD" ]; then
                 echo "[INFO]: Error: the GDRIVE_BACKUP_PASSWORD secret is missing!"
                 exit 1
               fi
-              LATEST=$(rclone lsf dbbackups: --files-only --include "sqlite_*.db" | LC_ALL=C sort | tail -n 1)
-              if [ -n "$LATEST" ]; then
+              LATEST=$(rclone lsf "$FOLDER" --files-only --include "sqlite_*.zip" | LC_ALL=C sort | tail -n 1)
+              WORK=$(mktemp -d)
+              if [ -n "$LATEST" ] && [ -n "$WORK" ]; then
                 echo "[INFO]: Newest copy: $LATEST"
-                rclone copyto dbbackups:$LATEST /root/app/sqlite.db -v
+                if rclone copyto "$FOLDER/$LATEST" "$WORK/$LATEST" -v &&
+                   7z e -y -bsp0 -p"$BACKUP_PASSWORD" -o"$WORK" "$WORK/$LATEST"; then
+                  mv "$WORK/${LATEST%.zip}.db" /root/app/sqlite.db
+                fi
               fi
+              rm -rf "$WORK"
               if [ ! -f sqlite.db ]; then
                 echo "[INFO]: Error: sqlite.db not found!"
                 exit 1
