@@ -8,7 +8,19 @@ import { useTranslator } from "../../services/TranslatorService";
 import { TokenService } from "../../services/TokenService";
 import { WorkoutPlanStartScenario } from "../../enum/WorkoutPlanStartScenario";
 import { WorkoutPlanStartContextDto } from "../../model/entities/workout-plan-recording/WorkoutPlanStartContextDto";
+import { WorkoutPlanDeloadWeekDto } from "../../model/entities/workout-plan-recording/WorkoutPlanDeloadWeekDto";
+import { playDeloadSound, unlockSound } from "../../services/SoundService";
 import { formatDuration } from "./WorkoutPlanRecordingGridComponent";
+import WorkoutPlanDeloadComponent, {
+  WorkoutPlanDeloadTagComponent,
+} from "./WorkoutPlanDeloadComponent";
+
+// The rule's deload week with this number, if the rule marks it as one.
+const deloadWeekOf = (
+  startContext: WorkoutPlanStartContextDto | null,
+  weekNumber: number | undefined,
+): WorkoutPlanDeloadWeekDto | undefined =>
+  startContext?.deloadWeeks?.find((x) => x.weekNumber === weekNumber);
 
 interface IField {
   workoutPlanId: number;
@@ -22,6 +34,8 @@ interface IField {
   // Who the workout is recorded for, shown to the admin in the Start dialog.
   memberName?: string;
   onChanged?: () => void;
+  // The deload week being trained right now, or null. The page pins it at the top.
+  onRunningDeloadWeekChange?: (deloadWeek: WorkoutPlanDeloadWeekDto | null) => void;
 }
 
 export default function WorkoutPlanRecordingActionsComponent({
@@ -30,6 +44,7 @@ export default function WorkoutPlanRecordingActionsComponent({
   isAdminPage,
   memberName,
   onChanged,
+  onRunningDeloadWeekChange,
 }: IField) {
   const { t } = useTranslator();
   const apiService = useApiService();
@@ -111,6 +126,16 @@ export default function WorkoutPlanRecordingActionsComponent({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [startContext?.scenario, loadStartContext]);
 
+  const runningDeloadWeek =
+    startContext?.scenario === WorkoutPlanStartScenario.Running
+      ? deloadWeekOf(startContext, startContext.runningRecording?.weekNumber)
+      : undefined;
+
+  useEffect(() => {
+    onRunningDeloadWeekChange?.(runningDeloadWeek ?? null);
+    return () => onRunningDeloadWeekChange?.(null);
+  }, [runningDeloadWeek?.weekNumber, runningDeloadWeek?.message]);
+
   // Two devices can now drive the same plan: the member's phone and the admin's
   // desk. So Start asks the server first, and a workout the other one started in
   // the meantime shows up as running instead of offering a second Start.
@@ -126,9 +151,16 @@ export default function WorkoutPlanRecordingActionsComponent({
   };
 
   const onConfirmStart = async (weekNumber: number) => {
+    // Sound is unlocked by the tap itself. Once the server has answered, the browser
+    // no longer counts it as the member's doing.
+    const isDeload = !!deloadWeekOf(startContext, weekNumber);
+    if (isDeload) unlockSound();
+
     setBusy(true);
-    await apiService.startWorkoutPlanRecording(workoutPlanId, weekNumber);
+    const started = await apiService.startWorkoutPlanRecording(workoutPlanId, weekNumber);
     setBusy(false);
+
+    if (started && isDeload) playDeloadSound();
 
     // On failure the error is already on screen. Either way the plan is shown as
     // it is now, rather than leaving the dialog open on what may no longer be true.
@@ -156,6 +188,16 @@ export default function WorkoutPlanRecordingActionsComponent({
   const scenario = startContext.scenario;
   const isRunning = scenario === WorkoutPlanStartScenario.Running;
 
+  // The week the dialog's main button starts. When it is a deload week, the dialog
+  // opens with the deload panel and the button says so.
+  const mainWeek =
+    scenario === WorkoutPlanStartScenario.UnderMax
+      ? (startContext.currentWeek ?? 1)
+      : scenario === WorkoutPlanStartScenario.AwayTooLong
+        ? selectedWeek
+        : startContext.nextWeek;
+  const mainDeloadWeek = deloadWeekOf(startContext, mainWeek);
+
   //
   //          The action bar. It sticks to the bottom of the scroll so the
   //          timer stays reachable however far down the exercises you are.
@@ -173,14 +215,19 @@ export default function WorkoutPlanRecordingActionsComponent({
       return (
         <div className="flex align-items-center justify-content-between gap-3">
           <div className="flex-1 min-w-0">
-            <div className="flex align-items-center gap-2">
-              <span
-                className="border-circle bg-green-400 flex-none"
-                style={{ width: "0.5rem", height: "0.5rem" }}
-              />
-              <span className="text-xs uppercase text-color-secondary">
-                {t("In progress")}
+            {/* The dot stays with its label. In a narrow column the deload tag
+                drops under them instead of squeezing the label. */}
+            <div className="flex flex-wrap align-items-center gap-2">
+              <span className="flex align-items-center gap-2">
+                <span
+                  className="border-circle bg-green-400 flex-none"
+                  style={{ width: "0.5rem", height: "0.5rem" }}
+                />
+                <span className="text-xs uppercase text-color-secondary">
+                  {t("In progress")}
+                </span>
               </span>
+              {runningDeloadWeek && <WorkoutPlanDeloadTagComponent />}
             </div>
             <div className="text-3xl font-semibold line-height-2">
               {formatDuration(elapsedSeconds)}
@@ -312,17 +359,27 @@ export default function WorkoutPlanRecordingActionsComponent({
         return (
           <div className="flex flex-column gap-2">
             <Button
-              label={`${t("Stay on week")} ${startContext.currentWeek}`}
+              label={
+                mainDeloadWeek
+                  ? t("Start deload workout")
+                  : `${t("Stay on week")} ${startContext.currentWeek}`
+              }
               icon="pi pi-play"
               disabled={isBusy}
               onClick={() => onConfirmStart(startContext.currentWeek ?? 1)}
             />
+            {/* Starts at once, with no panel to read first, so a deload week is
+                marked on the button itself. */}
             <Button
               label={`${t("Advance to week")} ${startContext.nextWeek}`}
               outlined
               disabled={isBusy}
               onClick={() => onConfirmStart(startContext.nextWeek)}
-            />
+            >
+              {deloadWeekOf(startContext, startContext.nextWeek) && (
+                <WorkoutPlanDeloadTagComponent className="ml-2" />
+              )}
+            </Button>
             {cancel}
           </div>
         );
@@ -331,7 +388,7 @@ export default function WorkoutPlanRecordingActionsComponent({
         return (
           <div className="flex flex-column gap-2">
             <Button
-              label={t("Save and start")}
+              label={mainDeloadWeek ? t("Start deload workout") : t("Save and start")}
               icon="pi pi-play"
               disabled={isBusy}
               onClick={() => onConfirmStart(selectedWeek)}
@@ -344,7 +401,11 @@ export default function WorkoutPlanRecordingActionsComponent({
         return (
           <div className="flex flex-column gap-2">
             <Button
-              label={`${t("Start on week")} ${startContext.nextWeek}`}
+              label={
+                mainDeloadWeek
+                  ? t("Start deload workout")
+                  : `${t("Start on week")} ${startContext.nextWeek}`
+              }
               icon="pi pi-play"
               disabled={isBusy}
               onClick={() => onConfirmStart(startContext.nextWeek)}
@@ -368,6 +429,13 @@ export default function WorkoutPlanRecordingActionsComponent({
         footer={renderDialogFooter()}
         onHide={() => setDialogVisibility(false)}
       >
+        {/* First thing in the dialog: the member reads it before choosing weights. */}
+        {mainDeloadWeek && (
+          <WorkoutPlanDeloadComponent
+            weekNumber={mainDeloadWeek.weekNumber}
+            message={mainDeloadWeek.message}
+          />
+        )}
         {/* The dialog speaks to the member, so the admin is told whose workout
             this is before the usual text. */}
         {isAdminPage && memberName && (

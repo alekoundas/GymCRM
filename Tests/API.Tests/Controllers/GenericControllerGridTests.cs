@@ -220,23 +220,28 @@ namespace API.Tests.Controllers
         [InlineData("missing")]
         [InlineData("")]
         [InlineData("user.missing")]
-        public async Task A_sort_by_a_column_that_is_not_there_breaks(string field)
+        public async Task A_sort_by_a_column_that_is_not_there_is_refused(string field)
         {
-            (await NumbersAsync(SortedGrid<PhoneNumberDto>((field, 1)))).ShouldBreak();
+            (await NumbersAsync(SortedGrid<PhoneNumberDto>((field, 1)))).ShouldFail(English.Invalid);
         }
 
         [Fact]
-        public async Task A_second_sort_by_a_column_that_is_not_there_breaks()
+        public async Task A_second_sort_by_a_column_that_is_not_there_is_refused()
         {
-            (await NumbersAsync(SortedGrid<PhoneNumberDto>(("number", 1), ("missing", 1)))).ShouldBreak();
-            (await NumbersAsync(SortedGrid<PhoneNumberDto>(("number", 1), ("", 1)))).ShouldBreak();
+            (await NumbersAsync(SortedGrid<PhoneNumberDto>(("number", 1), ("missing", 1)))).ShouldFail(English.Invalid);
+            (await NumbersAsync(SortedGrid<PhoneNumberDto>(("number", 1), ("", 1)))).ShouldFail(English.Invalid);
         }
 
-        // A name of one letter is still a name.
-        [Fact]
-        public async Task A_column_may_be_named_by_a_path()
+        // Only by a column of the row itself. Through another row a sort put in order what no
+        // grid shows; it is refused even when it would go no way.
+        [Theory]
+        [InlineData("user.userName", 1)]
+        [InlineData("user.medicalHistory", -1)]
+        [InlineData("user", 1)]
+        [InlineData("user.medicalHistory", 0)]
+        public async Task A_column_is_never_named_by_a_path_or_another_row(string field, int order)
         {
-            (await SortedAsync(("user.userName", -1), ("number", 1))).ShouldBe("10 30 20");
+            (await NumbersAsync(SortedGrid<PhoneNumberDto>((field, order), ("number", 1)))).ShouldFail(English.Invalid);
         }
 
 
@@ -384,14 +389,10 @@ namespace API.Tests.Controllers
         }
 
         [Theory]
-        [InlineData("missing", "x", DataTableFiltersEnum.contains)]
-        [InlineData("missing", "x", DataTableFiltersEnum.equals)]
-        [InlineData("missing", "x", DataTableFiltersEnum.notEquals)]
         [InlineData("createdOn", "x", DataTableFiltersEnum.contains)]
         [InlineData("isPrimary", "x", DataTableFiltersEnum.equals)]
         [InlineData("isPrimary", "null", DataTableFiltersEnum.equals)]
         [InlineData("id", "", DataTableFiltersEnum.equals)]
-        [InlineData("", "x", DataTableFiltersEnum.contains)]
         // Even with nothing to filter by, the name is looked at.
         [InlineData("", null, DataTableFiltersEnum.contains)]
         public async Task A_filter_that_makes_no_sense_breaks(string field, string? value, DataTableFiltersEnum type)
@@ -405,10 +406,63 @@ namespace API.Tests.Controllers
         [InlineData("number", "2031-03-05 2031-03-06", DataTableFiltersEnum.between)]
         [InlineData("userId", "x", DataTableFiltersEnum.@in)]
         [InlineData("id", "x", DataTableFiltersEnum.@in)]
-        [InlineData("missing", "x", DataTableFiltersEnum.@in)]
         public async Task A_filter_of_values_that_make_no_sense_breaks(string field, string values, DataTableFiltersEnum type)
         {
             (await NumbersAsync(Grid<PhoneNumberDto>(Filter(field, values.Split(' '), type)))).ShouldBreak();
+        }
+
+        // A filter of each kind, with something to filter by.
+        private static DataTableFilterDto Applied(string field, DataTableFiltersEnum type)
+        {
+            return type is DataTableFiltersEnum.@in or DataTableFiltersEnum.between
+                ? Filter(field, ["2031-03-05", "2031-03-06"], type)
+                : Filter(field, "x", type);
+        }
+
+        [Theory]
+        [InlineData("missing", DataTableFiltersEnum.contains)]
+        [InlineData("missing", DataTableFiltersEnum.equals)]
+        [InlineData("missing", DataTableFiltersEnum.notEquals)]
+        [InlineData("missing", DataTableFiltersEnum.@in)]
+        [InlineData("missing", DataTableFiltersEnum.between)]
+        [InlineData("", DataTableFiltersEnum.contains)]
+        [InlineData("number ", DataTableFiltersEnum.contains)]
+        public async Task A_filter_by_a_column_that_is_not_there_is_refused(string field, DataTableFiltersEnum type)
+        {
+            (await NumbersAsync(Grid<PhoneNumberDto>(Applied(field, type)))).ShouldFail(English.Invalid);
+        }
+
+        // Through another row a filter reached columns no grid shows, and the count told whether
+        // they held the text. Refused, with every kind of filter, before anything is counted.
+        [Theory]
+        [InlineData("user.medicalHistory", DataTableFiltersEnum.contains)]
+        [InlineData("user.medicalHistory", DataTableFiltersEnum.equals)]
+        [InlineData("user.medicalHistory", DataTableFiltersEnum.notEquals)]
+        [InlineData("user.createdOn", DataTableFiltersEnum.between)]
+        [InlineData("user.userStatusId", DataTableFiltersEnum.@in)]
+        [InlineData("user", DataTableFiltersEnum.equals)]
+        public async Task A_filter_through_another_row_is_refused(string field, DataTableFiltersEnum type)
+        {
+            (await NumbersAsync(Grid<PhoneNumberDto>(Applied(field, type)))).ShouldFail(English.Invalid);
+        }
+
+        // A box that was cleared filters nothing, so its name is never refused.
+        [Theory]
+        [InlineData("user.medicalHistory", "", DataTableFiltersEnum.contains)]
+        [InlineData("user.medicalHistory", null, DataTableFiltersEnum.contains)]
+        [InlineData("user.medicalHistory", null, DataTableFiltersEnum.equals)]
+        [InlineData("missing", null, DataTableFiltersEnum.notEquals)]
+        public async Task A_cleared_box_is_no_filter_whatever_it_is_called(string field, string? value, DataTableFiltersEnum type)
+        {
+            (await FilteredAsync(Filter(field, value, type))).ShouldBe("10 20 30");
+        }
+
+        [Theory]
+        [InlineData(DataTableFiltersEnum.@in)]
+        [InlineData(DataTableFiltersEnum.between)]
+        public async Task A_cleared_list_is_no_filter_whatever_it_is_called(DataTableFiltersEnum type)
+        {
+            (await FilteredAsync(Filter("user.medicalHistory", Array.Empty<string>(), type))).ShouldBe("10 20 30");
         }
 
 

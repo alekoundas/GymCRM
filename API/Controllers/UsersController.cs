@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Business;
 using Business.Services;
 using Core.Dtos;
 using Core.Dtos.AutoComplete;
@@ -223,6 +224,13 @@ namespace API.Controllers
             if (!HasPermission("Users_View"))
                 return new ApiResponse<DataTableDto<UserDto>>().SetErrorResponse(_localizer[TranslationKeys.User_is_not_authorized_to_perform_this_action]);
 
+            // The same fence as every other grid's (DataTableFields): without it a filter on a
+            // column that no row shows answered through the count. The balance is sorted by
+            // hand below, and the role filter is a kind the helpers never see.
+            if (dataTable.Sorts.Any(x => !string.Equals(x.FieldName, SubscriptionBalanceField, StringComparison.OrdinalIgnoreCase) && !DataTableFields.IsAllowed<User>(x.FieldName))
+                || dataTable.Filters.Any(x => DataTableFields.IsApplied(x) && !DataTableFields.IsAllowed<User>(x.FieldName)))
+                return new ApiResponse<DataTableDto<UserDto>>().SetErrorResponse(_localizer[TranslationKeys.Invalid_data_provided]);
+
             List<Expression<Func<User, bool>>>? filterQuery = new List<Expression<Func<User, bool>>>();
 
             var query = _dataService.Users
@@ -278,14 +286,12 @@ namespace API.Controllers
             {
                 string fieldName = filter.FieldName.Substring(0, 1).ToUpper() + filter.FieldName.Substring(1, filter.FieldName.Length - 1);
 
-                if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.contains)
+                // A cleared box is passed over, as on every other grid (DataTableFields.IsApplied).
+                if (!string.IsNullOrEmpty(filter.Value) && filter.FilterType == DataTableFiltersEnum.contains)
                     query.FilterByColumnContains(filter.FieldName, filter.Value);
 
                 if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.equals)
-                    if (filter.FieldName == "UserId")
-                        query.FilterByColumnEquals(filter.FieldName, new Guid(filter.Value));
-                    else
-                        query.FilterByColumnEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);
+                    query.FilterByColumnEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);
 
                 if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.notEquals)
                     query.FilterByColumnNotEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);
@@ -320,14 +326,12 @@ namespace API.Controllers
             {
                 string fieldName = filter.FieldName.Substring(0, 1).ToUpper() + filter.FieldName.Substring(1, filter.FieldName.Length - 1);
 
-                if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.contains)
+                // A cleared box is passed over, as on every other grid (DataTableFields.IsApplied).
+                if (!string.IsNullOrEmpty(filter.Value) && filter.FilterType == DataTableFiltersEnum.contains)
                     query.FilterByColumnContains(filter.FieldName, filter.Value);
 
                 if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.equals)
-                    if (filter.FieldName == "UserId")
-                        query.FilterByColumnEquals(filter.FieldName, new Guid(filter.Value));
-                    else
-                        query.FilterByColumnEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);
+                    query.FilterByColumnEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);
 
                 if (filter.Value != null && filter.FilterType == DataTableFiltersEnum.notEquals)
                     query.FilterByColumnNotEquals(filter.FieldName, filter.Value != "null" ? filter.Value : null);

@@ -10,7 +10,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 10 | Admin starts and stops a member's workout | free | [x] |
 | 3 | "First Last (username)" in every grid and dropdown, search by any of them | free | [x] |
 | 2 | Category colours, categories on the booking calendar | 30 | [x] |
-| 5a | Deload week | 40 | [ ] |
+| 5a | Deload week | 40 | [x] |
 | 5b | Sound at 1 hour, keep screen on | 20 | [ ] |
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [ ] |
 | 4 | Admin statistics | 40 | [ ] |
@@ -18,17 +18,17 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 13 | Modern train-group dialog on the admin calendar | free | [ ] |
 | 14 | Category column in the admin train-groups list | free | [ ] |
 | 15 | Client package security update | free | [x] |
-| 16 | Encrypted database backups, copies older than 60 days deleted | free | zip version: push and test run left |
+| 16 | Encrypted database backups, copies older than 60 days deleted | free | open a copy left |
 | 17 | Database files kept out of Docker builds | free | [x] |
 | 18 | Own Google sign-in for the backups | free | [x] |
-| 19 | Server move to Ubuntu 26.04 LTS (Rebuild, same IP) | free | [ ] |
 | 20 | Smaller client image (two-stage Dockerfile) | free | [ ] |
 | 21 | Build the API on GitHub too | free | to decide |
 | 22 | Shorter publish downtime, test before stopping | free | to decide |
 | 23 | Main CSS without the extra theme | free | suggested |
+| 19 | Server move to Ubuntu 26.04 LTS (Rebuild, same IP) | free | [ ] last |
 | 11 | Installable site + push notifications | 150 | waiting for the owner |
 
-Item 8 was merged into 3. Item 11 is not built unless the owner confirms it. Items 15-23 are upkeep of the server, backups and build (agreed 2026-11-28), not app features; they go in this order.
+Item 8 was merged into 3. Item 11 is not built unless the owner confirms it. Items 15-23 are upkeep of the server, backups and build (agreed 2026-11-28), not app features; they go in this order. The Rebuild (19) comes last, after every other item (decided 2026-12-02).
 
 ## How every item is built
 
@@ -196,6 +196,22 @@ Colour: a calm teal, not amber or red, so it reads as "lighter week" and not as 
 
 The sound code is written here and reused by 5b.
 
+**Done.** One migration, generated with the EF CLI: `Migration_23` adds `IsDeload` (true/false, false by default) to `WorkoutPlanRuleWeeks`, so every existing week stays a normal week.
+
+*Rule form.* Each week has an "Εβδομάδα αποφόρτισης" checkbox beside its message. When it is ticked and the message is empty, the box shows the default line as a hint: "Αυτή την εβδομάδα προπονήσου πιο ελαφριά, με λιγότερα κιλά και σωστή τεχνική". That is the line the member sees when the trainer writes nothing.
+
+*Start dialog.* The panel shows whenever the week the main button starts is a deload week, in every case: a plan's first workout, "same week or next" (staying on a deload week), a finished week whose next week is a deload week, and "away too long", where it follows the week the member picks. In "same week or next", the "Προχώρα στην Εβδομάδα N" button starts at once with no panel to read, so it carries a "Deload" tag when week N is a deload week (an addition to the plan above).
+
+*On Start.* Two falling notes, made in the browser with no sound file. They play only once the server has confirmed the start, so a failed start stays silent. The banner slides down into place, or simply appears if the phone asks for less motion. The sound code is `Client/src/services/SoundService.tsx`, ready for 5b.
+
+*During the workout.* The banner is pinned at the top with a solid background, so exercises scroll under it, and shows at most two lines (the full text is in the week's message box). It comes from the server, so it is still there after a reload. The timer bar shows "Deload" next to "Σε εξέλιξη"; in a narrow column the tag moves under the label instead of squeezing it. Both go away on Finish.
+
+*Plan list.* A "Deload" tag next to the week while the plan's current week is a deload week.
+
+*Colour.* The teal of the category colours (`#0d9488`), which keeps 3:1 contrast on every theme's card. Like the category labels, text stays in the theme's own colour on a light tint. Four new texts, in all 21 languages. 16 new tests (4,107 in all), each seen failing with its part of the change switched off.
+
+Checked on a test database with made-up plans: ticking and unticking a week, saving and reopening; six plans covering every Start dialog case above (the right panel, the deload label and the tag where they belong, and none on normal weeks); a deload workout started (both notes in order, the banner and tag in place, still there after a reload, pinned while scrolling, gone after Finish); the plan list tags; a dark and a light theme; phone width.
+
 ## 5b. Sound at 1 hour, keep screen on (20)
 
 - On the running workout (`WorkoutPlanRecordingActionsComponent.tsx`): a "keep screen on" toggle (Screen Wake Lock), remembered per phone.
@@ -295,7 +311,7 @@ Noticed, not changed: the rich-text editor's setup lists a "bullet" format that 
 **Code done** in `.github/workflows/dbBackup.yml` and `PublishNewApp.yml`:
 
 - Each copy is a password-protected zip (AES-256, made with 7-Zip on the server); the password is the `GDRIVE_BACKUP_PASSWORD` secret. The zip is `sqlite_<date>_<time>.zip` with `sqlite_<date>_<time>.db` inside, in the Drive folder `DB_Backups/Damianakos-encrypted`. Each copy is uploaded once under its own dated name: nothing is renamed or overwritten, and the newest copy is the one with the latest date.
-- Changed on 2026-11-29 from rclone's own encryption (`.db.bin` files, which only rclone can open). The one `.bin` from the first run goes with the 60-day rule.
+- Changed on 2026-11-29 from rclone's own encryption (`.db.bin` files, which only rclone can open). You deleted the one `.bin` from the first run by hand.
 - The twice-a-day job deletes copies older than 60 days, and only after a successful upload, so recent copies always stay. The old unencrypted copies in `DB_Backups/Damianakos` follow the same 60 days: the first run moves the old ones to the Drive bin (kept 30 days, and it still counts toward the 15 GB).
 - The job now fails (red, with GitHub's email) when the password secret is missing, the zip or the upload fails, or old copies can't be deleted. Before, it always reported success.
 - Publish: installs 7-Zip and uploads a zip while the site is stopped. If that fails, the publish carries on and is marked failed at the end. A new server downloads the newest zip and unzips it as `sqlite.db`.
@@ -304,9 +320,10 @@ Your steps:
 
 1. **Done 2026-11-29.** The password is in the `GDRIVE_BACKUP_PASSWORD` secret, the name both workflows now use. GitHub never shows a secret again after it's saved, so keep the password in your password manager too and give the owner a copy. Without it no copy can be opened, so never change or lose it. Letters and digits only: a `'` in it would break the script.
 2. **Done 2026-11-29: green**, still with the `.bin` version. The first copy is `sqlite_20261129_132101.db.bin` (about 17 MB). 72 old unencrypted copies (named 16 August to 1 October) went to the Drive bin; the folder held nothing older. The rest go as they pass 60 days, so the old folder is empty by the end of January 2027.
-3. Commit and push the zip version, then run the backup by hand again. It must end green, with a `.zip` next to the `.bin`. That first run also installs 7-Zip on the server.
+3. **Done 2026-11-29: green.** The zip version was pushed and run by hand, so the first zip is in `Damianakos-encrypted` and 7-Zip is on the server.
 4. Empty the Drive bin if you want the space back sooner.
 5. Open a copy (below). The Rebuild (item 19) restores from these copies, so this has to work first.
+6. Around 28 January 2027 the old `DB_Backups/Damianakos` folder is empty: its newest copies are from 29 November 2026. The job deletes files, not folders, so delete the empty folder by hand then. The two old-folder lines at the end of `dbBackup.yml` can go at the same time. From then on `Damianakos-encrypted` is the only backup folder.
 
 **Open a copy in DBeaver** (this is also the restore test):
 

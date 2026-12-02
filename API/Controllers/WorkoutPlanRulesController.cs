@@ -141,6 +141,7 @@ namespace API.Controllers
                         WeekNumber = weekDto.WeekNumber,
                         Message = weekDto.Message ?? string.Empty,
                         MaxRecordings = weekDto.MaxRecordings,
+                        IsDeload = weekDto.IsDeload,
                         CreatedOn = DateTime.UtcNow
                     });
                 }
@@ -148,6 +149,7 @@ namespace API.Controllers
                 {
                     week.Message = weekDto.Message ?? string.Empty;
                     week.MaxRecordings = weekDto.MaxRecordings;
+                    week.IsDeload = weekDto.IsDeload;
                 }
             }
 

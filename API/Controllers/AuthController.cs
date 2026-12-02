@@ -94,15 +94,18 @@ namespace API.Controllers
             string baseUrl = _tokenSettings.Issuer; // Adjust base URL based on environment (e.g., prod: https://alexps.gr, dev: http://localhost:5173)
             string resetLink = $"{baseUrl}/users/reset-password?email={encodedEmail}&token={encodedToken}";
 
-            string emailBody = $@"<h2>Password Reset Request</h2>
+            string EmailBody(string link) => $@"<h2>Password Reset Request</h2>
                               <p>Please click the link below to reset your password:</p>
-                              <p><a href=""{resetLink}"">Reset Password</a></p>
+                              <p>{link}</p>
                               <p>This link expires in 24 hours.</p>";
 
+            // The Emails page keeps the mail without its link: staff read that page, and the
+            // link chooses a new password for whoever holds it.
             await _emailService.SendEmailAsync(
                 dto.Email,
                 "Reset Your Password",
-                emailBody
+                EmailBody($@"<a href=""{resetLink}"">Reset Password</a>"),
+                storedBody: EmailBody("(The link is in the email only.)")
             );
 
             return new ApiResponse<bool>().SetSuccessResponse(_localizer[TranslationKeys.Password_reset_email_sent]);

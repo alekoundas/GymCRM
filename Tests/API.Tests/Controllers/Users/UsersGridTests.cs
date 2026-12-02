@@ -191,9 +191,32 @@ namespace API.Tests.Controllers.Users
         }
 
         [Fact]
-        public async Task A_sort_by_something_that_is_no_column_breaks()
+        public async Task A_sort_by_something_that_is_no_column_is_refused()
         {
-            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, SortedGrid<UserDto>(("other", 1)))).ShouldBreak();
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, SortedGrid<UserDto>(("other", 1)))).ShouldFail(English.Invalid);
+        }
+
+        // What stands for a password or a sign-in, and the columns of another row, are never
+        // sorted or filtered by: the order of the rows, or their count, would tell what no
+        // row shows.
+        [Theory]
+        [InlineData("passwordHash")]
+        [InlineData("PASSWORDHASH")]
+        [InlineData("securityStamp")]
+        [InlineData("userStatus.name")]
+        [InlineData("userStatus")]
+        public async Task A_sign_in_or_another_row_is_never_sorted_or_filtered_by(string field)
+        {
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, SortedGrid<UserDto>((field, 1)))).ShouldFail(English.Invalid);
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter(field, "a")))).ShouldFail(English.Invalid);
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter(field, "a", DataTableFiltersEnum.equals)))).ShouldFail(English.Invalid);
+        }
+
+        // Second to the balance, the rest of the sorts are not used: they are looked at all the same.
+        [Fact]
+        public async Task A_sort_beside_the_balance_is_looked_at_too()
+        {
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, SortedGrid<UserDto>(("subscriptionBalance", 1), ("passwordHash", 1)))).ShouldFail(English.Invalid);
         }
 
 
@@ -229,9 +252,9 @@ namespace API.Tests.Controllers.Users
 
         // A member has no member.
         [Fact]
-        public async Task A_filter_by_member_breaks()
+        public async Task A_filter_by_member_is_refused()
         {
-            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter("UserId", _maria.Id.ToString(), DataTableFiltersEnum.equals)))).ShouldBreak();
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter("UserId", _maria.Id.ToString(), DataTableFiltersEnum.equals)))).ShouldFail(English.Invalid);
         }
 
         [Fact]
@@ -283,9 +306,19 @@ namespace API.Tests.Controllers.Users
         }
 
         [Fact]
-        public async Task A_filter_by_something_that_is_no_column_breaks()
+        public async Task A_filter_by_something_that_is_no_column_is_refused()
         {
-            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter("other", "x")))).ShouldBreak();
+            (await PostAsync<DataTableDto<UserDto>>(Admin, Url, Grid<UserDto>(Filter("other", "x")))).ShouldFail(English.Invalid);
+        }
+
+        // A box that was cleared filters nothing, whatever it is called, as on every other grid.
+        [Theory]
+        [InlineData("other", "")]
+        [InlineData("other", null)]
+        [InlineData("passwordHash", "")]
+        public async Task A_cleared_box_is_no_filter(string field, string? value)
+        {
+            (await FilteredAsync(Filter(field, value))).ShouldBe("eleni maria nikos");
         }
 
         [Fact]

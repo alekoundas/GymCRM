@@ -562,6 +562,20 @@ namespace API.Tests.Controllers
             Database.Read(db => db.TrainGroupParticipants.Count()).ShouldBe(0);
         }
 
+        // The grid is on the group's own page, which TrainGroups_View opens, so that does too.
+        // Members book through TimeSlots; the grid used to answer them as well.
+        [Fact]
+        public async Task The_grid_takes_a_permission_to_read_groups_or_their_days()
+        {
+            Seed.Weekly(_group, DayOfWeek.Monday);
+            DataTableDto<TrainGroupDateDto> grid = Grid<TrainGroupDateDto>(Filter("trainGroupId", _group.Id.ToString(), DataTableFiltersEnum.equals));
+
+            (await PostAsync<DataTableDto<TrainGroupDateDto>>(Caller.Of(_member), Url + "/GetDataTable", grid)).ShouldFail(English.NotAuthorized);
+            (await PostAsync<DataTableDto<TrainGroupDateDto>>(Caller.Of(_member, "TrainGroups_Edit", "TrainGroupDates_Edit"), Url + "/GetDataTable", grid)).ShouldFail(English.NotAuthorized);
+            (await PostAsync<DataTableDto<TrainGroupDateDto>>(Caller.Of(_member, "TrainGroups_View"), Url + "/GetDataTable", grid)).Value.TotalRecords.ShouldBe(1);
+            (await PostAsync<DataTableDto<TrainGroupDateDto>>(Caller.Of(_member, "TrainGroupDates_View"), Url + "/GetDataTable", grid)).Value.TotalRecords.ShouldBe(1);
+        }
+
         [Fact]
         public async Task Changing_the_days_needs_the_permission()
         {

@@ -339,6 +339,7 @@ namespace Business.Tests.Services
             context.WeekCount.ShouldBe(0);
             context.NextWeek.ShouldBe(0);
             context.AvailableWeeks.ShouldBeEmpty();
+            context.DeloadWeeks.ShouldBeEmpty();
             context.LastRecordingOn.ShouldBeNull();
             context.RunningRecording.ShouldBeNull();
         }
@@ -362,6 +363,7 @@ namespace Business.Tests.Services
             context.RuleName.ShouldBe("Rule");
             context.WeekCount.ShouldBe(3);
             context.AvailableWeeks.ShouldBe([1, 2, 3]);
+            context.DeloadWeeks.ShouldBeEmpty();
             context.CurrentWeek.ShouldBe(currentWeek);
             context.CurrentWeekMessage.ShouldBe(message);
             context.MaxRecordings.ShouldBe(max);
@@ -381,6 +383,34 @@ namespace Business.Tests.Services
                 _database.Add(new WorkoutPlanRuleWeek { WorkoutPlanRuleId = rule.Id, WeekNumber = week, MaxRecordings = 1 });
 
             (await ContextAsync(_seed.Plan(_member, rule))).ShouldNotBeNull().AvailableWeeks.ShouldBe([1, 2, 3]);
+        }
+
+        // Only the deload ones, in their order, each with what the trainer wrote (or nothing).
+        [Fact]
+        public async Task The_deload_weeks_are_told_with_what_the_trainer_wrote_for_them()
+        {
+            WorkoutPlanRule rule = _seed.Rule("Rule");
+            foreach ((int week, bool isDeload, string message) in new[] { (3, true, "Lighter"), (1, true, ""), (2, false, "Heavier") })
+                _database.Add(new WorkoutPlanRuleWeek { WorkoutPlanRuleId = rule.Id, WeekNumber = week, MaxRecordings = 1, IsDeload = isDeload, Message = message });
+
+            WorkoutPlanStartContextDto context = (await ContextAsync(_seed.Plan(_member, rule, currentWeek: 2))).ShouldNotBeNull();
+
+            context.DeloadWeeks.Select(x => $"{x.WeekNumber} {x.Message}").ShouldBe(["1 ", "3 Lighter"]);
+        }
+
+        // The running week may be one of them, and the page shows it while the workout lasts.
+        [Fact]
+        public async Task The_deload_weeks_are_told_while_a_workout_runs_too()
+        {
+            WorkoutPlanRule rule = _seed.Rule("Rule", 1, 1);
+            _database.Change(db => db.WorkoutPlanRuleWeeks.Single(x => x.WeekNumber == 2).IsDeload = true);
+            WorkoutPlan plan = _seed.Plan(_member, rule, currentWeek: 2);
+            _seed.Recording(plan, DateTime.UtcNow.AddMinutes(-10), 2);
+
+            WorkoutPlanStartContextDto context = (await ContextAsync(plan)).ShouldNotBeNull();
+
+            context.Scenario.ShouldBe(WorkoutPlanStartScenarioEnum.Running);
+            context.DeloadWeeks.Select(x => $"{x.WeekNumber} {x.Message}").ShouldBe(["2 Message 2"]);
         }
 
         [Theory]

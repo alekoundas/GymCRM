@@ -465,5 +465,9 @@
   "Something went wrong": "Something went wrong",
   "The page stopped because of an error. If it happens again, send us a screenshot of this screen": "The page stopped because of an error. If it happens again, send us a screenshot of this screen",
   "Reload page": "Reload page",
-  "Go back": "Go back"
+  "Go back": "Go back",
+  "Deload week": "Deload week",
+  "Start deload workout": "Start deload workout",
+  "Deload": "Deload",
+  "Train lighter this week, with less weight and good form": "Train lighter this week, with less weight and good form"
 }

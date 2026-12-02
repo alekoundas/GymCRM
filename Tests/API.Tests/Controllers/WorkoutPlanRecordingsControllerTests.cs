@@ -77,7 +77,18 @@ namespace API.Tests.Controllers
             result.Value.CurrentWeek.ShouldBe(1);
             result.Value.CurrentWeekMessage.ShouldBe("Message 1");
             result.Value.MaxRecordings.ShouldBe(2);
+            result.Value.DeloadWeeks.ShouldBeEmpty();
             result.Value.RunningRecording.ShouldBeNull();
+        }
+
+        [Fact]
+        public async Task The_deload_weeks_come_with_it()
+        {
+            Database.Change(db => db.WorkoutPlanRuleWeeks.Single(x => x.WorkoutPlanRuleId == _rule.Id && x.WeekNumber == 2).IsDeload = true);
+
+            WorkoutPlanStartContextDto context = (await ContextAsync(Member(_maria), _plan.Id)).Value;
+
+            context.DeloadWeeks.Select(x => $"{x.WeekNumber} {x.Message}").ShouldBe(["2 Message 2"]);
         }
 
         [Fact]

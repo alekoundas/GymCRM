@@ -1086,6 +1086,9 @@ namespace DataAccess.Migrations
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsDeload")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("MaxRecordings")
                         .HasColumnType("INTEGER");
 

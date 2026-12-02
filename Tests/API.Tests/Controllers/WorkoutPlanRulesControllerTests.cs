@@ -97,6 +97,15 @@ namespace API.Tests.Controllers
         }
 
         [Fact]
+        public async Task A_rule_is_read_with_its_deload_weeks()
+        {
+            WorkoutPlanRule rule = Seed.Rule("Beginners", 1, 1);
+            Database.Change(db => db.WorkoutPlanRuleWeeks.Single(x => x.WeekNumber == 2).IsDeload = true);
+
+            (await GetAsync(Admin, rule.Id)).Value.Weeks.Select(x => $"{x.WeekNumber} {x.IsDeload}").ShouldBe(["1 False", "2 True"]);
+        }
+
+        [Fact]
         public async Task Reading_one_needs_the_view_permission()
         {
             WorkoutPlanRule rule = Seed.Rule("Beginners", 1);
@@ -172,6 +181,16 @@ namespace API.Tests.Controllers
             return new { weekNumber = number, maxRecordings = max, message };
         }
 
+        private static object DeloadWeek(int number, string message = "")
+        {
+            return new { weekNumber = number, maxRecordings = 1, message, isDeload = true };
+        }
+
+        private static string DescribeDeload(IEnumerable<WorkoutPlanRuleWeek> weeks)
+        {
+            return string.Join(", ", weeks.OrderBy(x => x.WeekNumber).Select(x => $"{x.WeekNumber}: {x.IsDeload} {x.Message}"));
+        }
+
         private Task<ApiResult<List<WorkoutPlanRule>>> AddAsync(Caller caller, params object[] rules)
         {
             return PostAsync<List<WorkoutPlanRule>>(caller, Url, rules);
@@ -198,6 +217,16 @@ namespace API.Tests.Controllers
             Describe(rules[0].Weeks).ShouldBe("1: 2 Easy, 2: 3 Harder");
             rules[1].AwayGapDays.ShouldBeNull();
             rules[1].Weeks.ShouldBeEmpty();
+        }
+
+        // A week left as it was sent before deload weeks existed is not one.
+        [Fact]
+        public async Task A_week_is_written_as_a_deload_week_when_it_says_so()
+        {
+            (await AddAsync(Admin, new { name = "Beginners", weeks = new[] { Week(1), DeloadWeek(2, "Lighter") } }))
+                .ShouldSucceed(English.Of(TranslationKeys._0_created_successfully, "WorkoutPlanRule"));
+
+            DescribeDeload(All().Single().Weeks).ShouldBe("1: False , 2: True Lighter");
         }
 
         [Fact]
@@ -350,6 +379,18 @@ namespace API.Tests.Controllers
             changed.CreatedOn.ShouldBe(rule.CreatedOn);
             Describe(All().Single(x => x.Id == other.Id).Weeks).ShouldBe("1: 4 Message 1");
             Database.Read(db => db.WorkoutPlanRuleWeeks.Count()).ShouldBe(3);
+        }
+
+        // On a week that stays, both ways, and on one that is added.
+        [Fact]
+        public async Task A_change_marks_and_unmarks_deload_weeks()
+        {
+            WorkoutPlanRule rule = Seed.Rule("Beginners", 1, 1);
+            Database.Change(db => db.WorkoutPlanRuleWeeks.Single(x => x.WeekNumber == 1).IsDeload = true);
+
+            (await ChangeAsync(rule, "Beginners", Week(1), DeloadWeek(2, "Lighter"), DeloadWeek(3))).ShouldSucceed(English.Updated("WorkoutPlanRule"));
+
+            DescribeDeload(All().Single().Weeks).ShouldBe("1: False , 2: True Lighter, 3: True ");
         }
 
         [Fact]

@@ -143,6 +143,10 @@ namespace Business.Services
 
             startContext.WeekCount = weeks.Count;
             startContext.AvailableWeeks = weeks.Select(x => x.WeekNumber).ToList();
+            startContext.DeloadWeeks = weeks
+                .Where(x => x.IsDeload)
+                .Select(x => new WorkoutPlanDeloadWeekDto { WeekNumber = x.WeekNumber, Message = x.Message })
+                .ToList();
 
             List<WorkoutPlanRecording> recordings = await context.WorkoutPlanRecordings
                 .AsNoTracking()

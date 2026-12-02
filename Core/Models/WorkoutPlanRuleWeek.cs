@@ -12,6 +12,9 @@
         // Not a calendar week - weeks advance by hand from the Start dialog.
         public int MaxRecordings { get; set; }
 
+        // A lighter week. The member is told so when it starts, and Message says how.
+        public bool IsDeload { get; set; }
+
         public int WorkoutPlanRuleId { get; set; }
         public WorkoutPlanRule WorkoutPlanRule { get; set; } = null!;
     }

@@ -35,6 +35,10 @@ namespace Core.Dtos.WorkoutPlanRecording
         // Weeks the "away too long" dialog may offer - always 1..WeekCount.
         public ICollection<int> AvailableWeeks { get; set; } = new Collection<int>();
 
+        // The rule's deload weeks. Sent while a workout runs too, so the client can tell
+        // whether the week it starts, or the one running, is a lighter week.
+        public ICollection<WorkoutPlanDeloadWeekDto> DeloadWeeks { get; set; } = new Collection<WorkoutPlanDeloadWeekDto>();
+
         // Set only when a recording is live for this plan.
         public WorkoutPlanRecordingDto? RunningRecording { get; set; }
     }

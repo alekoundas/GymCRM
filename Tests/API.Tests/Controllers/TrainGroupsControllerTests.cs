@@ -382,11 +382,23 @@ namespace API.Tests.Controllers
             }
 
             (await TitlesAsync(SortedGrid<TrainGroupDto>(("maxParticipants", 1)))).ShouldBe("Γιόγκα Pilates");
-            (await TitlesAsync(SortedGrid<TrainGroupDto>(("trainer.firstName", -1)))).ShouldBe("Pilates Γιόγκα");
             (await TitlesAsync(Grid<TrainGroupDto>(Filter("title", "γιογκα")))).ShouldBe("Γιόγκα");
-            (await TitlesAsync(Grid<TrainGroupDto>(Filter("trainer.firstName", "νικ")))).ShouldBe("Pilates");
             (await TitlesAsync(Grid<TrainGroupDto>(Filter("trainerId", [other.Id.ToString()], DataTableFiltersEnum.@in)))).ShouldBe("Γιόγκα");
             (await TitlesAsync(Grid<TrainGroupDto>(Filter("trainGroupCategoryId", "null", DataTableFiltersEnum.equals)))).ShouldBe("Pilates");
+        }
+
+        // By a column of the group itself, as the page does. Through the trainer a filter reached
+        // what the grid never shows, and the count told it.
+        [Theory]
+        [InlineData("trainer.firstName")]
+        [InlineData("trainer.medicalHistory")]
+        [InlineData("trainer")]
+        public async Task The_grid_is_never_sorted_or_filtered_through_the_trainer(string field)
+        {
+            Seed.Group(_trainer, x => x.Title = "Pilates");
+
+            (await PostAsync<DataTableDto<TrainGroupDto>>(_admin, Url + "/GetDataTable", SortedGrid<TrainGroupDto>((field, -1)))).ShouldFail(English.Invalid);
+            (await PostAsync<DataTableDto<TrainGroupDto>>(_admin, Url + "/GetDataTable", Grid<TrainGroupDto>(Filter(field, "νικ")))).ShouldFail(English.Invalid);
         }
 
 

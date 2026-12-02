@@ -67,7 +67,8 @@ namespace DataAccess.Tests
                 "20260926182627_Migration_19",
                 "20260926200102_Migration_20",
                 "20260926212152_Migration_21",
-                "20261123195427_Migration_22"
+                "20261123195427_Migration_22",
+                "20261202161609_Migration_23"
             ]);
         }
 

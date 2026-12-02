@@ -26,6 +26,8 @@ import WorkoutPlanActivationDialogComponent, {
   WorkoutPlanActivationMode,
 } from "./WorkoutPlanActivationDialogComponent";
 import { formatUserName } from "../../services/UserNameService";
+import WorkoutPlanDeloadComponent from "../workout-plan-recording/WorkoutPlanDeloadComponent";
+import { WorkoutPlanDeloadWeekDto } from "../../model/entities/workout-plan-recording/WorkoutPlanDeloadWeekDto";
 
 interface IField {
   formMode: FormMode;
@@ -55,6 +57,9 @@ export default function WorkoutPlanFormPage({ formMode }: IField) {
   // Counts the times the plan came back from the server, so anything reading its
   // own data knows to look again.
   const [planVersion, setPlanVersion] = useState(0);
+  // The deload week being trained right now, pinned at the top while it runs.
+  const [runningDeloadWeek, setRunningDeloadWeek] =
+    useState<WorkoutPlanDeloadWeekDto | null>(null);
 
   const dialogControlRecordings: DialogControl = {
     showDialog: () => setRecordingsDialogVisibility(true),
@@ -220,6 +225,14 @@ export default function WorkoutPlanFormPage({ formMode }: IField) {
 
   return (
     <div className="mx-auto" style={pageStyle}>
+      {runningDeloadWeek && (
+        <WorkoutPlanDeloadComponent
+          weekNumber={runningDeloadWeek.weekNumber}
+          message={runningDeloadWeek.message}
+          isPinned
+        />
+      )}
+
       {/*                                                            */}
       {/*       Plan on the left, exercises on the right once        */}
       {/*       there is room for two columns                        */}
@@ -239,6 +252,7 @@ export default function WorkoutPlanFormPage({ formMode }: IField) {
               isAdminPage={isAdminPage}
               memberName={formatUserName(workoutPlanDto.user)}
               onChanged={loadWorkoutPlan}
+              onRunningDeloadWeekChange={setRunningDeloadWeek}
             />
 
             <WorkoutPlanHeaderFooter

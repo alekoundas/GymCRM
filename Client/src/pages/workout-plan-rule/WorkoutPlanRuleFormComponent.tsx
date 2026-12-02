@@ -3,11 +3,13 @@ import { InputText } from "primereact/inputtext";
 import { InputTextarea } from "primereact/inputtextarea";
 import { Dropdown } from "primereact/dropdown";
 import { InputNumber } from "primereact/inputnumber";
+import { Checkbox } from "primereact/checkbox";
 import { Message } from "primereact/message";
 import { FormMode } from "../../enum/FormMode";
 import { useTranslator } from "../../services/TranslatorService";
 import { useWorkoutPlanRuleStore } from "../../stores/WorkoutPlanRuleStore";
 import { WorkoutPlanRuleWeekDto } from "../../model/entities/workout-plan-rule/WorkoutPlanRuleWeekDto";
+import { DEFAULT_DELOAD_MESSAGE } from "../workout-plan-recording/WorkoutPlanDeloadComponent";
 
 const MAX_WEEKS = 15;
 const MAX_RECORDINGS = 5;
@@ -217,16 +219,37 @@ export default function WorkoutPlanRuleFormComponent({
           </div>
 
           <div className="field col-12 md:col-7">
-            <label
-              htmlFor={`rule-week-message-${week.weekNumber}`}
-              className="block text-900 font-medium mb-2"
-            >
-              {t("Message")}
-            </label>
+            <div className="flex flex-wrap align-items-center justify-content-between column-gap-3 row-gap-2 mb-2">
+              <label
+                htmlFor={`rule-week-message-${week.weekNumber}`}
+                className="block text-900 font-medium"
+              >
+                {t("Message")}
+              </label>
+              {/* On a deload week the message is what the member is told to do. */}
+              <div className="flex align-items-center gap-2">
+                <Checkbox
+                  inputId={`rule-week-deload-${week.weekNumber}`}
+                  checked={!!week.isDeload}
+                  disabled={isReadOnly}
+                  onChange={(e) =>
+                    updateWeek(week.weekNumber, { isDeload: !!e.checked })
+                  }
+                />
+                <label
+                  htmlFor={`rule-week-deload-${week.weekNumber}`}
+                  className="text-900"
+                >
+                  {t("Deload week")}
+                </label>
+              </div>
+            </div>
             <InputTextarea
               id={`rule-week-message-${week.weekNumber}`}
               rows={2}
               value={week.message ?? ""}
+              // Left empty, a deload week shows this line instead.
+              placeholder={week.isDeload ? t(DEFAULT_DELOAD_MESSAGE) : undefined}
               className="w-full"
               disabled={isReadOnly}
               onChange={(e) =>

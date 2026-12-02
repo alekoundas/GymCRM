@@ -2,6 +2,7 @@
 using AutoMapper;
 using Business.Services;
 using Core.Dtos;
+using Core.Dtos.DataTable;
 using Core.Dtos.TrainGroupDate;
 using Core.Dtos.User;
 using Core.Enums;
@@ -35,6 +36,17 @@ namespace API.Controllers
         }
 
 
+        // POST: api/TrainGroupDates/GetDataTable
+        // The dates of a group, on the group's own page, which TrainGroups_View opens.
+        // Members book through TimeSlots and never call it, but it used to answer anyone
+        // who was logged in.
+        public override async Task<ApiResponse<DataTableDto<TrainGroupDateDto>>> GetDataTable([FromBody] DataTableDto<TrainGroupDateDto> dataTable)
+        {
+            if (!IsUserAuthorized("View") && !User.HasClaim("Permission", "TrainGroups_View"))
+                return new ApiResponse<DataTableDto<TrainGroupDateDto>>().SetErrorResponse(_localizer[TranslationKeys.User_is_not_authorized_to_perform_this_action]);
+
+            return await base.GetDataTable(dataTable);
+        }
 
         // POST: api/TrainGroupDate/TimeSlots
         // The sessions on one day, for the booking page and the admin calendar: how many

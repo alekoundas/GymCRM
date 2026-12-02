@@ -416,6 +416,7 @@ WorkoutPlanDto
   hasIncompleteRecording: yes or no
   id: number?
   isCircular: yes or no
+  isDeloadWeek: yes or no
   isInactive: yes or no
   isRunning: yes or no
   lastRecordingDurationSeconds: number?
@@ -472,12 +473,14 @@ WorkoutPlanRuleDto
   workoutPlanCount: number
 
 WorkoutPlanRuleWeekAddDto
+  isDeload: yes or no
   maxRecordings: number
   message: text
   weekNumber: number
 
 WorkoutPlanRuleWeekDto
   id: number?
+  isDeload: yes or no
   maxRecordings: number
   message: text
   weekNumber: number

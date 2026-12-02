@@ -12,5 +12,7 @@ namespace Core.Dtos.WorkoutPlanRule
 
         [Range(1, 5, ErrorMessage = TranslationKeys._0_is_required)]
         public int MaxRecordings { get; set; } = 1;
+
+        public bool IsDeload { get; set; }
     }
 }

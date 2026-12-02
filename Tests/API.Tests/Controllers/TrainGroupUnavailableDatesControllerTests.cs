@@ -111,13 +111,16 @@ namespace API.Tests.Controllers
             (await GetAsync<TrainGroupUnavailableDateDto>(Caller.Of(_user), $"{Url}/{date.Id}")).ShouldFail(English.NotAuthorized);
         }
 
-        // Every member sees on the booking page which sessions are off.
+        // The booking page learns which sessions are off from TimeSlots, and no page lists them on
+        // their own. The grid takes what reading one takes; it used to list them for anybody.
         [Fact]
-        public async Task The_grid_lists_them_for_anybody()
+        public async Task The_grid_takes_what_reading_one_takes()
         {
             Seed.Cancelled(_group, Day);
 
-            (await PostAsync<DataTableDto<TrainGroupUnavailableDateDto>>(Caller.Of(_user), Url + "/GetDataTable", Grid<TrainGroupUnavailableDateDto>())).Value.TotalRecords.ShouldBe(1);
+            (await PostAsync<DataTableDto<TrainGroupUnavailableDateDto>>(Caller.Of(_user), Url + "/GetDataTable", Grid<TrainGroupUnavailableDateDto>())).ShouldFail(English.NotAuthorized);
+            (await PostAsync<DataTableDto<TrainGroupUnavailableDateDto>>(_editor, Url + "/GetDataTable", Grid<TrainGroupUnavailableDateDto>())).ShouldFail(English.NotAuthorized);
+            (await PostAsync<DataTableDto<TrainGroupUnavailableDateDto>>(Caller.Of(_user, "TrainGroups_View"), Url + "/GetDataTable", Grid<TrainGroupUnavailableDateDto>())).Value.TotalRecords.ShouldBe(1);
         }
     }
 }

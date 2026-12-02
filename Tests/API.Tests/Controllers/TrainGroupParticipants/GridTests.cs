@@ -150,11 +150,11 @@ namespace API.Tests.Controllers.TrainGroupParticipants
             }
         }
 
-        // It is no column, so as any other kind of filter it is looked for among them.
+        // It is no column, so as any other kind of filter it is looked for among them, and refused.
         [Fact]
-        public async Task The_date_as_another_kind_of_filter_breaks_the_grid()
+        public async Task The_date_as_another_kind_of_filter_is_refused()
         {
-            (await PostAsync<DataTableDto<TrainGroupParticipantDto>>(Staff(_maria), Url, Grid<TrainGroupParticipantDto>(Filter("ParticipantGridSelectedDate", "2031-03-05", DataTableFiltersEnum.equals)))).ShouldBreak();
+            (await PostAsync<DataTableDto<TrainGroupParticipantDto>>(Staff(_maria), Url, Grid<TrainGroupParticipantDto>(Filter("ParticipantGridSelectedDate", "2031-03-05", DataTableFiltersEnum.equals)))).ShouldFail(English.Invalid);
         }
 
 

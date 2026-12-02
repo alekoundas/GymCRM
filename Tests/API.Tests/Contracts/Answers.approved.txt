@@ -594,6 +594,10 @@ WorkoutPlan
   workoutPlanRule: WorkoutPlanRule
   workoutPlanRuleId: number?
 
+WorkoutPlanDeloadWeekDto
+  message: text
+  weekNumber: number
+
 WorkoutPlanDto
   createdOn: date
   currentWeek: number?
@@ -604,6 +608,7 @@ WorkoutPlanDto
   hasIncompleteRecording: yes or no
   id: number?
   isCircular: yes or no
+  isDeloadWeek: yes or no
   isInactive: yes or no
   isRunning: yes or no
   lastRecordingDurationSeconds: number?
@@ -680,6 +685,7 @@ WorkoutPlanRuleWeek
   createdBy_Id: text
   createdOn: date
   id: number
+  isDeload: yes or no
   maxRecordings: number
   message: text
   weekNumber: number
@@ -688,6 +694,7 @@ WorkoutPlanRuleWeek
 
 WorkoutPlanRuleWeekDto
   id: number?
+  isDeload: yes or no
   maxRecordings: number
   message: text
   weekNumber: number
@@ -698,6 +705,7 @@ WorkoutPlanStartContextDto
   currentWeek: number?
   currentWeekMessage: text
   daysSinceLastRecording: number?
+  deloadWeeks: WorkoutPlanDeloadWeekDto[]
   hasRule: yes or no
   lastRecordingOn: date?
   maxRecordings: number

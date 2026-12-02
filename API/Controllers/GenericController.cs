@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Business;
 using Business.Repository;
 using Business.Services;
 using Core.Dtos;
@@ -138,13 +139,20 @@ namespace API.Controllers
         [HttpPost("GetDataTable")]
         public virtual async Task<ApiResponse<DataTableDto<TEntityDto>>> GetDataTable([FromBody] DataTableDto<TEntityDto> dataTable)
         {
-            var query = _dataService.GetGenericRepository<TEntity>();
-            DataTableQueryUpdate(query, dataTable);
-
             // Fields the derived controller already sorted/filtered itself inside
             // DataTableQueryUpdate. They are not columns on TEntity, so the
             // reflection-based helpers below would throw on them.
             HashSet<string> handledFields = GetHandledDataTableFields();
+
+            // Every other name comes from the request and goes on to the helpers below, so it
+            // has to be a value column of the row itself (DataTableFields). Those that do
+            // nothing - a cleared box - are not looked at.
+            if (dataTable.Sorts.Any(x => !handledFields.Contains(x.FieldName) && !DataTableFields.IsAllowed<TEntity>(x.FieldName))
+                || dataTable.Filters.Any(x => !handledFields.Contains(x.FieldName) && DataTableFields.IsApplied(x) && !DataTableFields.IsAllowed<TEntity>(x.FieldName)))
+                return new ApiResponse<DataTableDto<TEntityDto>>().SetErrorResponse(_localizer[TranslationKeys.Invalid_data_provided]);
+
+            var query = _dataService.GetGenericRepository<TEntity>();
+            DataTableQueryUpdate(query, dataTable);
 
             // Handle Sorting of DataTable.
             List<DataTableSortDto> sorts = dataTable.Sorts

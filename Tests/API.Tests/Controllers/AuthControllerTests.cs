@@ -391,6 +391,24 @@ namespace API.Tests.Controllers
             TokenInMail().ShouldNotBeEmpty();
         }
 
+        // Staff read the Emails page, and the link chooses a new password for whoever holds it, so
+        // the copy kept there has no link. It used to be kept whole.
+        [Fact]
+        public async Task The_emails_page_keeps_the_mail_without_its_link()
+        {
+            await AccountAsync("maria", x => x.Email = "maria@gym.test");
+
+            await ForgotAsync("maria@gym.test");
+
+            string kept = Emails.StoredBodies.Single();
+            kept.ShouldNotContain("href");
+            kept.ShouldNotContain("token");
+            kept.ShouldNotContain(Uri.EscapeDataString(TokenInMail()));
+            kept.ShouldContain("Password Reset Request");
+            kept.ShouldContain("(The link is in the email only.)");
+            kept.ShouldContain("This link expires in 24 hours.");
+        }
+
         // The answer is the same, so nobody can find out who is a member.
         [Theory]
         [InlineData("nobody@gym.test")]

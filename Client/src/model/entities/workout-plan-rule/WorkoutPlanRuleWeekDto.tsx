@@ -4,6 +4,7 @@ export interface WorkoutPlanRuleWeekDto {
   weekNumber: number;
   message: string;
   maxRecordings: number;
+  isDeload: boolean;
   workoutPlanRuleId?: number;
 }
 
@@ -13,5 +14,6 @@ export class WorkoutPlanRuleWeekDto implements WorkoutPlanRuleWeekDto {
   weekNumber: number = 1;
   message: string = "";
   maxRecordings: number = 1;
+  isDeload: boolean = false;
   workoutPlanRuleId?: number = undefined;
 }

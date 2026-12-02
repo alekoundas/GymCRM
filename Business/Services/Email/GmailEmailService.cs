@@ -146,7 +146,7 @@ namespace Business.Services.Email
             }
         }
 
-        public async Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null)
+        public async Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null, string? storedBody = null)
         {
             await SendRawAsync(to, subject, htmlBody, attachments);
 
@@ -157,7 +157,7 @@ namespace Business.Services.Email
                 {
                     UserId = user.Id,
                     Subject = subject,
-                    Body = htmlBody,
+                    Body = storedBody ?? htmlBody,
                     Status = MailStatusEnum.SENT,
                     SentOn = DateTime.UtcNow
                 });

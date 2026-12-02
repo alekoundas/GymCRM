@@ -48,6 +48,9 @@ namespace Core.Dtos.WorkoutPlan
         // The rule's message for CurrentWeek. Empty when blank, orphaned, or ruleless.
         public string CurrentWeekMessage { get; set; } = string.Empty;
 
+        // Whether the rule marks CurrentWeek as a deload week. False when orphaned or ruleless.
+        public bool IsDeloadWeek { get; set; }
+
         // Derived from the recordings - drives the grid's status column.
         public bool IsRunning { get; set; }
         public int? ElapsedSeconds { get; set; }

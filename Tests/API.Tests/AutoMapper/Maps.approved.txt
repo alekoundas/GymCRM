@@ -621,6 +621,7 @@ WorkoutPlan -> WorkoutPlanDto
   HasIncompleteRecording: ignored
   Id: Id
   IsCircular: IsCircular
+  IsDeloadWeek: ignored
   IsInactive: IsInactive
   IsRunning: ignored
   LastRecordingDurationSeconds: ignored
@@ -733,18 +734,21 @@ WorkoutPlanRuleDto -> WorkoutPlanRule
   CreatedBy_Id: not set
 
 WorkoutPlanRuleWeek -> WorkoutPlanRuleWeekAddDto
+  IsDeload: IsDeload
   MaxRecordings: MaxRecordings
   Message: Message
   WeekNumber: WeekNumber
 
 WorkoutPlanRuleWeek -> WorkoutPlanRuleWeekDto
   Id: Id
+  IsDeload: IsDeload
   MaxRecordings: MaxRecordings
   Message: Message
   WeekNumber: WeekNumber
   WorkoutPlanRuleId: WorkoutPlanRuleId
 
 WorkoutPlanRuleWeekAddDto -> WorkoutPlanRuleWeek
+  IsDeload: IsDeload
   MaxRecordings: MaxRecordings
   Message: Message
   WeekNumber: WeekNumber
@@ -757,6 +761,7 @@ WorkoutPlanRuleWeekAddDto -> WorkoutPlanRuleWeek
 
 WorkoutPlanRuleWeekDto -> WorkoutPlanRuleWeek
   Id: Id
+  IsDeload: IsDeload
   MaxRecordings: MaxRecordings
   Message: Message
   WeekNumber: WeekNumber

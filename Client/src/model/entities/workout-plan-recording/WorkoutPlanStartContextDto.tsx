@@ -1,5 +1,6 @@
 import { WorkoutPlanStartScenario } from "../../../enum/WorkoutPlanStartScenario";
 import { WorkoutPlanRecordingDto } from "./WorkoutPlanRecordingDto";
+import { WorkoutPlanDeloadWeekDto } from "./WorkoutPlanDeloadWeekDto";
 
 // Interface
 export interface WorkoutPlanStartContextDto {
@@ -17,6 +18,8 @@ export interface WorkoutPlanStartContextDto {
   lastRecordingOn?: string;
   daysSinceLastRecording?: number;
   availableWeeks: number[];
+  // Sent while a workout runs too.
+  deloadWeeks: WorkoutPlanDeloadWeekDto[];
   runningRecording?: WorkoutPlanRecordingDto;
 }
 
@@ -36,5 +39,6 @@ export class WorkoutPlanStartContextDto implements WorkoutPlanStartContextDto {
   lastRecordingOn?: string = undefined;
   daysSinceLastRecording?: number = undefined;
   availableWeeks: number[] = [];
+  deloadWeeks: WorkoutPlanDeloadWeekDto[] = [];
   runningRecording?: WorkoutPlanRecordingDto = undefined;
 }

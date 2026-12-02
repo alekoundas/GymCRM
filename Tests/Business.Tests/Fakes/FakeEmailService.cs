@@ -24,7 +24,7 @@ namespace Business.Tests.Fakes
             return Task.CompletedTask;
         }
 
-        public Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null)
+        public Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null, string? storedBody = null)
         {
             throw new InvalidOperationException("Not from the queue.");
         }

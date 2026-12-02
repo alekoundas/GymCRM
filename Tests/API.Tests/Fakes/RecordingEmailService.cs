@@ -10,6 +10,7 @@ namespace API.Tests.Fakes
     {
         private readonly List<string> _lines = new List<string>();
         private readonly List<string> _bodies = new List<string>();
+        private readonly List<string> _storedBodies = new List<string>();
 
         /// <summary>
         /// "send maria@gym.test: Subject", "queue maria@gym.test, nikos@gym.test: Subject" and
@@ -23,6 +24,14 @@ namespace API.Tests.Fakes
         public IReadOnlyList<string> Bodies
         {
             get { return _bodies; }
+        }
+
+        /// <summary>
+        /// What the Emails page was to keep of each mail sent there and then.
+        /// </summary>
+        public IReadOnlyList<string> StoredBodies
+        {
+            get { return _storedBodies; }
         }
 
         /// <summary>
@@ -41,15 +50,17 @@ namespace API.Tests.Fakes
         {
             _lines.Clear();
             _bodies.Clear();
+            _storedBodies.Clear();
             Added = new List<TrainGroupParticipant>();
             Removed = new List<TrainGroupParticipant>();
             Failure = null;
         }
 
-        public Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null)
+        public Task SendEmailAsync(string to, string subject, string htmlBody, List<(string Content, string FileName)>? attachments = null, string? storedBody = null)
         {
             _lines.Add($"send {to}: {subject}");
             _bodies.Add(htmlBody);
+            _storedBodies.Add(storedBody ?? htmlBody);
 
             return Task.CompletedTask;
         }

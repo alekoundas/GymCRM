@@ -4,7 +4,7 @@ The libraries and versions of StepinFlow's backend tests, on .NET 8 like the app
 code does today: a test that reads oddly may be pinning a bug, and its comment says so. The app was
 changed for some of what they found: the security holes and the bugs under "and fixed" below.
 
-3,992 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
+4,107 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
 folder Tests):
 
 ```powershell
@@ -40,10 +40,8 @@ every mapping (`AutoMapper/Maps`) and every column (`DataAccess.Tests/Configurat
 
 ## Not covered
 
-6,120 of 6,122 lines and 2,156 of 2,188 branches. The two lines:
-
-- `Translator.cs:96` needs a file in `\src\Core\Translations` at the root of the drive.
-- `UsersController.cs:328` cannot be reached: line 286 throws on the same filter first.
+6,165 of 6,166 lines and 2,211 of 2,242 branches. The one line, `Translator.cs:96`, needs a file in
+`\src\Core\Translations` at the root of the drive.
 
 The branches are the other halves of checks for something that cannot be missing there.
 

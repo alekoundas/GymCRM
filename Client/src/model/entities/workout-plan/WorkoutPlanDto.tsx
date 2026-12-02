@@ -20,6 +20,8 @@ export interface WorkoutPlanDto {
   currentWeek?: number;
   weekCount: number;
   currentWeekMessage: string;
+  // The rule marks currentWeek as a deload week.
+  isDeloadWeek: boolean;
 
   isRunning: boolean;
   // Server-computed - never derive elapsed time from a timestamp here.
@@ -46,6 +48,7 @@ export class WorkoutPlanDto {
   currentWeek?: number = undefined;
   weekCount: number = 0;
   currentWeekMessage: string = "";
+  isDeloadWeek: boolean = false;
 
   isRunning: boolean = false;
   elapsedSeconds?: number = undefined;

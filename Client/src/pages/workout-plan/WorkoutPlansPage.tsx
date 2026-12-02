@@ -24,6 +24,7 @@ import WorkoutPlanActivationDialogComponent, {
   WorkoutPlanActivationMode,
 } from "./WorkoutPlanActivationDialogComponent";
 import UserChipComponent from "../../components/core/user/UserChipComponent";
+import { WorkoutPlanDeloadTagComponent } from "../workout-plan-recording/WorkoutPlanDeloadComponent";
 
 export default function WorkoutPlansPage() {
   const { t } = useTranslator();
@@ -177,7 +178,10 @@ export default function WorkoutPlansPage() {
       style: { width: "10%" },
       body: (rowData: WorkoutPlanDto) =>
         rowData.currentWeek ? (
-          <Tag value={t("Week") + " " + rowData.currentWeek} />
+          <div className="flex flex-wrap align-items-center gap-1">
+            <Tag value={t("Week") + " " + rowData.currentWeek} />
+            {rowData.isDeloadWeek && <WorkoutPlanDeloadTagComponent />}
+          </div>
         ) : (
           <span className="text-color-secondary">
             {rowData.workoutPlanRuleId ? "—" : t("No rule")}

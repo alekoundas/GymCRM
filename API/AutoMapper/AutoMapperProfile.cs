@@ -139,6 +139,7 @@ namespace API.AutoMapper
                 .ForMember(x => x.WorkoutPlanRuleName, o => o.MapFrom(x => x.WorkoutPlanRule != null ? x.WorkoutPlanRule.Name : string.Empty))
                 .ForMember(x => x.WeekCount, o => o.MapFrom(x => x.WorkoutPlanRule != null ? x.WorkoutPlanRule.Weeks.Count : 0))
                 .ForMember(x => x.CurrentWeekMessage, o => o.Ignore())
+                .ForMember(x => x.IsDeloadWeek, o => o.Ignore())
                 .ForMember(x => x.IsRunning, o => o.Ignore())
                 .ForMember(x => x.ElapsedSeconds, o => o.Ignore())
                 .ForMember(x => x.HasIncompleteRecording, o => o.Ignore())

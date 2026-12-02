@@ -279,6 +279,21 @@ namespace Business.Tests.Services.Email
             mail.Attachments.ShouldBe("");
         }
 
+        // A mail with a way into somebody's account goes out whole, and the Emails page keeps the
+        // copy it is given instead.
+        [Fact]
+        public async Task A_mail_with_a_copy_to_keep_is_sent_whole_and_kept_as_the_copy()
+        {
+            _seed.User(x => x.Email = "maria@gym.test");
+
+            await Service().SendEmailAsync("maria@gym.test", "Reset Your Password", "<p><a href=\"https://gym.test/?token=abc\">Reset</a></p>", storedBody: "<p>(no link)</p>");
+
+            _gmail.Mails.Single().HtmlBody.ShouldBe("<p><a href=\"https://gym.test/?token=abc\">Reset</a></p>");
+            Mail mail = _database.Read(db => db.Mails.Single());
+            mail.Body.ShouldBe("<p>(no link)</p>");
+            mail.Status.ShouldBe(MailStatusEnum.SENT);
+        }
+
         // Found letter for letter: an address typed in another case is nobody's.
         [Theory]
         [InlineData("nobody@gym.test")]

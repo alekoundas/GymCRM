@@ -472,6 +472,10 @@
   'The page stopped because of an error. If it happens again, send us a screenshot of this screen': string;
   'Reload page': string;
   'Go back': string;
+  'Deload week': string;
+  'Start deload workout': string;
+  'Deload': string;
+  'Train lighter this week, with less weight and good form': string;
     }
 
 

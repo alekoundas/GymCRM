@@ -74,6 +74,7 @@ namespace API.Tests.Controllers
             dto.CurrentWeek.ShouldBe(2);
             dto.WeekCount.ShouldBe(2);
             dto.CurrentWeekMessage.ShouldBe("Message 2");
+            dto.IsDeloadWeek.ShouldBeFalse();
             dto.IsRunning.ShouldBeFalse();
             dto.ElapsedSeconds.ShouldBeNull();
             dto.HasIncompleteRecording.ShouldBeFalse();
@@ -122,6 +123,22 @@ namespace API.Tests.Controllers
             dto.WorkoutPlanRuleName.ShouldBe("");
             dto.WeekCount.ShouldBe(0);
             dto.CurrentWeekMessage.ShouldBe("");
+            dto.IsDeloadWeek.ShouldBeFalse();
+        }
+
+        // The rule's second week is a deload week. Unset or gone from the rule is no week at all.
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData(1, false)]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public async Task A_plan_on_a_deload_week_says_so(int? week, bool isDeloadWeek)
+        {
+            Database.Change(db => db.WorkoutPlanRuleWeeks.Single(x => x.WorkoutPlanRuleId == _rule.Id && x.WeekNumber == 2).IsDeload = true);
+
+            WorkoutPlanDto dto = (await GetAsync<WorkoutPlanDto>(Member(_maria), $"{Url}/{Seed.Plan(_maria, _rule, week).Id}")).Value;
+
+            dto.IsDeloadWeek.ShouldBe(isDeloadWeek);
         }
 
         // Unset, or gone from the rule.
@@ -696,6 +713,26 @@ namespace API.Tests.Controllers
             rows[2].Id.ShouldBe(none.Id);
             rows[2].User.ShouldNotBeNull().UserStatus.ShouldBeNull();
             rows.ShouldAllBe(x => x.Exercises.Count == 0);
+        }
+
+        // By the week of the plan's own rule: C is on a week 2 too, of a rule where it is not one.
+        [Fact]
+        public async Task Each_row_says_whether_its_week_is_a_deload_week()
+        {
+            WorkoutPlanRule other = Seed.Rule("Others", 1, 1, 1);
+            Database.Change(db =>
+            {
+                db.WorkoutPlanRuleWeeks.Single(x => x.WorkoutPlanRuleId == _rule.Id && x.WeekNumber == 2).IsDeload = true;
+                db.WorkoutPlanRuleWeeks.Single(x => x.WorkoutPlanRuleId == other.Id && x.WeekNumber == 1).IsDeload = true;
+            });
+            Seed.Plan(_maria, _rule, 2, x => x.Title = "A");
+            Seed.Plan(_maria, _rule, 1, x => x.Title = "B");
+            Seed.Plan(_maria, other, 2, x => x.Title = "C");
+            Seed.Plan(_maria, other, 1, x => x.Title = "D");
+            Seed.Plan(_maria, change: x => x.Title = "E");
+
+            (await GridAsync(Admin, SortedGrid<WorkoutPlanDto>(("title", 1)))).Data!.Select(x => $"{x.Title} {x.IsDeloadWeek}")
+                .ShouldBe(["A True", "B False", "C False", "D True", "E False"]);
         }
 
         // Their status comes with them, and nothing more than a name and a face does.

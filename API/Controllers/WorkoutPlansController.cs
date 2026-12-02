@@ -302,9 +302,11 @@ namespace API.Controllers
                         .Where(x => x.WorkoutPlanRuleId == entity.WorkoutPlanRuleId.Value)
                         .ToList();
 
+                    WorkoutPlanRuleWeek? currentWeekRow = ruleWeeks.FirstOrDefault(x => x.WeekNumber == entity.CurrentWeek);
+
                     entityDto.WeekCount = ruleWeeks.Count;
-                    entityDto.CurrentWeekMessage = ruleWeeks
-                        .FirstOrDefault(x => x.WeekNumber == entity.CurrentWeek)?.Message ?? string.Empty;
+                    entityDto.CurrentWeekMessage = currentWeekRow?.Message ?? string.Empty;
+                    entityDto.IsDeloadWeek = currentWeekRow?.IsDeload ?? false;
                 }
             }
         }

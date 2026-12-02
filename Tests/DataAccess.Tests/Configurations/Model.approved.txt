@@ -366,6 +366,7 @@ WorkoutPlanRuleWeeks
   CreatedBy_Id: TEXT
   CreatedOn: TEXT
   Id: INTEGER, made OnAdd
+  IsDeload: INTEGER
   MaxRecordings: INTEGER
   Message: TEXT, may be empty, at most 1000
   WeekNumber: INTEGER
