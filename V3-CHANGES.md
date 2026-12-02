@@ -16,7 +16,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 4 | Admin statistics | 40 | [ ] |
 | 12 | Email fixes and a review of every app email | free | [ ] |
 | 13 | Modern train-group dialog on the admin calendar | free | [ ] |
-| 14 | Category column in the admin train-groups list | free | [ ] |
+| 14 | Category column in the admin train-groups list | free | [x] |
 | 15 | Client package security update | free | [x] |
 | 16 | Encrypted database backups, copies older than 60 days deleted | free | open a copy left |
 | 17 | Database files kept out of Docker builds | free | [x] |
@@ -296,6 +296,16 @@ The list at Admin → Train Groups (`TrainGroupAdminPage.tsx`) doesn't show cate
 - Filter by one or more categories, like the trainer filter, with the colour dots, plus "Χωρίς κατηγορία".
 - Sort by category name. The column holds the category's id, so the server sorts by the name itself (`TrainGroupsController.cs`).
 - No migration.
+
+**Done.** No migration.
+
+*Column.* "Κατηγορία" comes right after the title, with the same tinted label as the booking calendar. It is empty for groups in no category. Names and colours come from the category list the page loads once, as on the admin calendar.
+
+*Filter.* A multi-select with each category's colour dot, in name order, and "Χωρίς κατηγορία" (grey) last. Pick any number. The choice is kept in the link like the other filters and comes back after a reload. It is narrower than the trainer filter (10rem instead of 14rem), since category names are short. New `Client/src/components/core/datatable/DataTableFilterCategoryComponent.tsx`.
+
+*Sort.* By the category's name, A→Z or Z→A. Groups in no category come last either way, and groups in the same category go by title. The server does it in `TrainGroupsController.cs`, and the filter too, because the generic filter couldn't pick out the groups in no category. Two small helpers are added to the repository (`ThenBy` and `ThenByDescending` by key). 11 new tests (4,118 in all), each seen failing with its part of the change switched off.
+
+Checked on a test database with made-up categories (one with no colour, which shows its preset) and groups, created out of name order: the labels, the filter with one category, several, and "Χωρίς κατηγορία" (rows and count right), the filter kept after a reload, both sort directions, a dark and a light theme, phone width (the page doesn't scroll sideways, the grid scrolls in its own box as before). The new column makes the grid wider: with the side menu open, it now scrolls sideways at 1440px and fits at 1920px.
 
 ## 15. Client package security update (free)
 

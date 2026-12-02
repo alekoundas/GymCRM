@@ -177,9 +177,60 @@ namespace API.Controllers
             return await base.GetDataTable(dataTable);
         }
 
+        // The category column holds the id, as the form does. Sorted by that, the categories
+        // would come in the order they were made, so it sorts by the name instead. Its filter
+        // is done here too: the generic one cannot pick out the groups in no category.
+        private const string CategoryField = "trainGroupCategoryId";
+
+        // "null" is the groups in no category, as in the grids' other filters.
+        private const string NoCategoryValue = "null";
+
         protected override void DataTableQueryUpdate(IGenericRepository<TrainGroup> query, DataTableDto<TrainGroupDto> dataTable)
         {
             query = query.Include(x => x.Trainer);
+
+            foreach (DataTableFilterDto filter in dataTable.Filters.Where(x => string.Equals(x.FieldName, CategoryField, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Any other kind is passed over, as a kind the grids do not have is.
+                List<string> values = filter.FilterType switch
+                {
+                    DataTableFiltersEnum.@in => filter.Values,
+                    DataTableFiltersEnum.equals when filter.Value != null => [filter.Value],
+                    _ => []
+                };
+
+                // A cleared filter.
+                if (values.Count == 0)
+                    continue;
+
+                bool withNone = values.Contains(NoCategoryValue);
+                List<int> ids = values
+                    .Select(x => int.TryParse(x, out int id) ? id : 0)
+                    .Where(x => x > 0)
+                    .ToList();
+
+                query = query.Where(x => (withNone && x.TrainGroupCategoryId == null)
+                    || (x.TrainGroupCategoryId != null && ids.Contains(x.TrainGroupCategoryId.Value)));
+            }
+
+            // The groups in no category come last whichever way, and those in one category go
+            // by their title.
+            DataTableSortDto? categorySort = dataTable.Sorts
+                .FirstOrDefault(x => string.Equals(x.FieldName, CategoryField, StringComparison.OrdinalIgnoreCase));
+
+            if (categorySort != null)
+            {
+                query = query.OrderBy(x => x.TrainGroupCategoryId == null);
+                query = categorySort.Order > 0
+                    ? query.ThenBy(x => x.TrainGroupCategory!.Name)
+                    : query.ThenByDescending(x => x.TrainGroupCategory!.Name);
+                query = query.ThenBy(x => x.Title);
+            }
+        }
+
+        protected override HashSet<string> GetHandledDataTableFields()
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase) { CategoryField };
         }
 
         // The grid shows the trainer as a chip, so that is all it gets: name, username and

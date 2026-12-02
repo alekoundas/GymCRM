@@ -402,6 +402,87 @@ namespace API.Tests.Controllers
         }
 
 
+        // The category column. Yoga is made first, so in the order of the ids it would come
+        // first, and its groups are made out of the order of their titles.
+        private (TrainGroupCategory Yoga, TrainGroupCategory Barre) SeedCategorised()
+        {
+            TrainGroupCategory yoga = Seed.Category("Yoga");
+            TrainGroupCategory barre = Seed.Category("Barre");
+
+            Seed.Group(_trainer, x => x.Title = "Open");
+            Seed.Group(_trainer, x => { x.Title = "Flow"; x.TrainGroupCategoryId = yoga.Id; });
+            Seed.Group(_trainer, x => { x.Title = "Core"; x.TrainGroupCategoryId = barre.Id; });
+            Seed.Group(_trainer, x => { x.Title = "Basics"; x.TrainGroupCategoryId = yoga.Id; });
+
+            return (yoga, barre);
+        }
+
+        // The titles on the page, which has to be all of them: the count is made apart from
+        // the page, so it is checked to go by the same filter.
+        private async Task<string> GridTitlesAsync(DataTableDto<TrainGroupDto> grid)
+        {
+            DataTableDto<TrainGroupDto> answer = (await PostAsync<DataTableDto<TrainGroupDto>>(_admin, Url + "/GetDataTable", grid)).Value;
+            List<TrainGroupDto> rows = answer.Data!.ToList();
+
+            answer.TotalRecords.ShouldBe(rows.Count);
+
+            return string.Join(" ", rows.Select(x => x.Title));
+        }
+
+        private static DataTableDto<TrainGroupDto> ByTitle(params DataTableFilterDto[] filters)
+        {
+            DataTableDto<TrainGroupDto> grid = Grid<TrainGroupDto>(filters);
+            grid.Sorts = [new DataTableSortDto { FieldName = "title", Order = 1 }];
+
+            return grid;
+        }
+
+        // By the name, not the id the column holds. The groups in no category come last either
+        // way, and those in one category go by their title.
+        [Theory]
+        [InlineData(1, "Core Basics Flow Open")]
+        [InlineData(-1, "Basics Flow Core Open")]
+        public async Task The_grid_sorts_by_the_name_of_the_category(int order, string expected)
+        {
+            SeedCategorised();
+
+            (await GridTitlesAsync(SortedGrid<TrainGroupDto>(("trainGroupCategoryId", order)))).ShouldBe(expected);
+        }
+
+        // Several at once, and "null" for the groups in none, as the page sends them. A cleared
+        // filter finds every group, and one that names no category finds none.
+        [Theory]
+        [InlineData(new[] { "barre" }, "Core")]
+        [InlineData(new[] { "null" }, "Open")]
+        [InlineData(new[] { "yoga", "null" }, "Basics Flow Open")]
+        [InlineData(new[] { "yoga", "barre" }, "Basics Core Flow")]
+        [InlineData(new string[0], "Basics Core Flow Open")]
+        [InlineData(new[] { "nothing" }, "")]
+        public async Task The_grid_is_filtered_by_categories_and_by_none(string[] values, string expected)
+        {
+            (TrainGroupCategory yoga, TrainGroupCategory barre) = SeedCategorised();
+            IEnumerable<string> ids = values.Select(x => x switch
+            {
+                "yoga" => yoga.Id.ToString(),
+                "barre" => barre.Id.ToString(),
+                _ => x
+            });
+
+            (await GridTitlesAsync(ByTitle(Filter("trainGroupCategoryId", ids, DataTableFiltersEnum.@in)))).ShouldBe(expected);
+        }
+
+        // Equals finds one category, as the generic filter did. Any other kind is passed over.
+        [Fact]
+        public async Task The_category_filter_takes_equals_too()
+        {
+            (TrainGroupCategory yoga, _) = SeedCategorised();
+
+            (await GridTitlesAsync(ByTitle(Filter("trainGroupCategoryId", yoga.Id.ToString(), DataTableFiltersEnum.equals)))).ShouldBe("Basics Flow");
+            (await GridTitlesAsync(ByTitle(Filter("trainGroupCategoryId", (string?)null, DataTableFiltersEnum.equals)))).ShouldBe("Basics Core Flow Open");
+            (await GridTitlesAsync(ByTitle(Filter("trainGroupCategoryId", yoga.Id.ToString())))).ShouldBe("Basics Core Flow Open");
+        }
+
+
         // ================================================================
         // The dropdown
         // ================================================================

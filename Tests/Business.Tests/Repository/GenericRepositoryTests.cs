@@ -204,6 +204,23 @@ namespace Business.Tests.Repository
             Should.Throw<InvalidOperationException>(() => Users(isFirstCall: false).ThenBy("UserName", direction));
         }
 
+        // Anna is made last, so without the second key she would stay last of the Bs.
+        [Fact]
+        public void ThenBy_a_key_decides_where_the_first_is_equal()
+        {
+            _seed.User(x => { x.UserName = "anna"; x.LastName = "B"; });
+
+            NamesOf(Users().OrderBy(x => x.LastName).ThenBy(x => x.UserName).ToList()).ShouldBe("eleni anna maria nikos");
+            NamesOf(Users().OrderBy(x => x.LastName).ThenByDescending(x => x.UserName).ToList()).ShouldBe("eleni nikos maria anna");
+        }
+
+        [Fact]
+        public void ThenBy_a_key_before_any_order_throws()
+        {
+            Should.Throw<InvalidCastException>(() => Users().ThenBy(x => x.UserName));
+            Should.Throw<InvalidCastException>(() => Users().ThenByDescending(x => x.UserName));
+        }
+
         // A later order replaces the one before it.
         [Fact]
         public void The_last_OrderBy_wins()

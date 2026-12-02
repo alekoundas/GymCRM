@@ -80,7 +80,9 @@ export default function UserProfilePage() {
     const loadUser = async () => {
       if (userId) {
         const response = await apiService.get<UserDto>("Users", userId);
-        setUserDto(response as UserDto);
+        // A load that failed keeps the empty member set above. Storing the failure
+        // as null broke the Users page, which reads the stored member as it draws.
+        if (response) setUserDto(response);
       }
 
       setLoading(false);

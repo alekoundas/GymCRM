@@ -172,6 +172,28 @@ namespace Business.Repository
             return this;
         }
 
+        // For where the order before it leaves rows level. Like the named ThenBy, it needs an
+        // OrderBy before it.
+        public GenericRepository<TEntity> ThenBy<TKey>(Expression<Func<TEntity, TKey>> keySelector)
+        {
+            if (_query == null)
+                _query = _contextFactory.CreateDbContext().Set<TEntity>();
+
+            _query = ((IOrderedQueryable<TEntity>)_query).ThenBy(keySelector);
+
+            return this;
+        }
+
+        public GenericRepository<TEntity> ThenByDescending<TKey>(Expression<Func<TEntity, TKey>> keySelector)
+        {
+            if (_query == null)
+                _query = _contextFactory.CreateDbContext().Set<TEntity>();
+
+            _query = ((IOrderedQueryable<TEntity>)_query).ThenByDescending(keySelector);
+
+            return this;
+        }
+
         public GenericRepository<TEntity> Contains(string propertyName, string value)
         {
             if (_query == null)

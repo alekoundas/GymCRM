@@ -22,6 +22,8 @@ namespace Business.Repository
         GenericRepository<TEntity> OrderByDescending<TKey>(Expression<Func<TEntity, TKey>> keySelector);
         GenericRepository<TEntity> OrderBy(string propertyName, OrderDirectionEnum orderDirection);
         GenericRepository<TEntity> ThenBy(string propertyName, OrderDirectionEnum orderDirection);
+        GenericRepository<TEntity> ThenBy<TKey>(Expression<Func<TEntity, TKey>> keySelector);
+        GenericRepository<TEntity> ThenByDescending<TKey>(Expression<Func<TEntity, TKey>> keySelector);
 
       
         GenericRepository<TEntity> Contains(string propertyName, string value);

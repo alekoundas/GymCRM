@@ -1,5 +1,5 @@
 import { Card } from "primereact/card";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormMode } from "../../enum/FormMode";
 import GenericDialogComponent, {
   DialogControl,
@@ -21,6 +21,12 @@ import { useApiService } from "../../services/ApiService";
 import { useTranslator } from "../../services/TranslatorService";
 import TrainGroupAttendanceGridComponent from "../train-group-attendance/TrainGroupAttendanceGridComponent";
 import UserChipComponent from "../../components/core/user/UserChipComponent";
+import CategoryTagComponent from "../../components/core/category/CategoryTagComponent";
+import DataTableFilterCategoryComponent, {
+  GridCategory,
+} from "../../components/core/datatable/DataTableFilterCategoryComponent";
+import { LookupDto } from "../../model/lookup/LookupDto";
+import { categoryColorOf } from "../../services/CategoryColorService";
 
 export default function TrainGroupAdminPage() {
   const { t } = useTranslator();
@@ -54,6 +60,7 @@ export default function TrainGroupAdminPage() {
       ...new DataTableDto(),
       filters: [
         { fieldName: "title", filterType: "contains" },
+        { fieldName: "trainGroupCategoryId", filterType: "in" },
         { fieldName: "startOn", filterType: "between" },
         { fieldName: "duration", filterType: "between" },
         { fieldName: "maxParticipants", filterType: "equals" },
@@ -61,6 +68,26 @@ export default function TrainGroupAdminPage() {
       ],
     }
   );
+
+  // The rows hold a category's id; its name and colour come from here, as on the calendar.
+  const [categories, setCategories] = useState<GridCategory[]>([]);
+
+  useEffect(() => {
+    const lookupDto = new LookupDto();
+    lookupDto.take = 1000;
+    apiService.getDataLookup("TrainGroupCategories", lookupDto).then((response) => {
+      if (response?.data)
+        setCategories(
+          response.data
+            .filter((x) => x.id)
+            .map((x) => ({
+              id: +x.id!,
+              name: x.value ?? "",
+              color: categoryColorOf({ id: +x.id!, color: x.color }),
+            }))
+        );
+    });
+  }, []);
 
   // Custom chip template for selected users
   const chipTemplate = (user: UserDto | undefined) => (
@@ -83,7 +110,34 @@ export default function TrainGroupAdminPage() {
       sortable: true,
       filter: true,
       filterPlaceholder: t("Search"),
-      style: { width: "30%" },
+      style: { width: "25%" },
+    },
+    {
+      field: "trainGroupCategoryId",
+      header: t("Category"),
+      // By the category's name: the server sorts it, since the column holds the id.
+      sortable: true,
+      filter: true,
+      filterPlaceholder: t("Search"),
+      filterTemplate: (options) => (
+        <DataTableFilterCategoryComponent
+          options={options}
+          categories={categories}
+        />
+      ),
+      body: (rowData: TrainGroupDto) => {
+        const category = categories.find(
+          (x) => x.id === rowData.trainGroupCategoryId
+        );
+        if (category)
+          return (
+            <CategoryTagComponent
+              name={category.name}
+              color={category.color}
+            />
+          );
+      },
+      style: { width: "15%" },
     },
     {
       field: "startOn",
@@ -108,7 +162,7 @@ export default function TrainGroupAdminPage() {
       },
       filterPlaceholder: t("Search"),
 
-      style: { width: "20%" },
+      style: { width: "15%" },
     },
     {
       field: "duration",
@@ -130,7 +184,7 @@ export default function TrainGroupAdminPage() {
           .padStart(2, "0");
         return `${hours}:${minutes}`;
       },
-      style: { width: "20%" },
+      style: { width: "15%" },
     },
     {
       field: "maxParticipants",
