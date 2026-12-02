@@ -476,6 +476,9 @@
   'Start deload workout': string;
   'Deload': string;
   'Train lighter this week, with less weight and good form': string;
+  'Keep screen on': string;
+  '1 hour of training': string;
+  'The device did not allow it, for example in battery saver': string;
     }
 
 

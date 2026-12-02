@@ -1,3 +1,10 @@
+// A workout's 1-hour alert on this device. Its message stays, reloads included, until
+// it is closed; the sound plays only when the alert is first given.
+export interface HourAlert {
+  recordingId: number;
+  isClosed: boolean;
+}
+
 export class LocalStorageService {
   //
   //    Retrive data.
@@ -29,6 +36,29 @@ export class LocalStorageService {
   public static getLastName = (): string | undefined =>
     this.returnString("lastName");
 
+  // Off until the member turns it on on this device.
+  public static getKeepScreenOn = (): boolean =>
+    localStorage.getItem("keepScreenOn") === "true";
+
+  // The workouts this device has already given the 1-hour alert for.
+  public static getHourAlerts = (): HourAlert[] => {
+    try {
+      const value: unknown = JSON.parse(
+        localStorage.getItem("hourAlerts") ?? "[]",
+      );
+      return Array.isArray(value)
+        ? value.filter(
+            (x): x is HourAlert =>
+              typeof x === "object" &&
+              x !== null &&
+              typeof (x as HourAlert).recordingId === "number",
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
   //
   //    Set data.
   //
@@ -58,6 +88,12 @@ export class LocalStorageService {
 
   public static setLastName = (value: string = "") =>
     localStorage.setItem("lastName", value);
+
+  public static setKeepScreenOn = (value: boolean) =>
+    localStorage.setItem("keepScreenOn", value ? "true" : "false");
+
+  public static setHourAlerts = (value: HourAlert[]) =>
+    localStorage.setItem("hourAlerts", JSON.stringify(value));
 
   //
   //  Retrieve data logic.

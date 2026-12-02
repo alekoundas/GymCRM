@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Dialog } from "primereact/dialog";
+import { InputSwitch, InputSwitchChangeEvent } from "primereact/inputswitch";
 import { Message } from "primereact/message";
 import { Tag } from "primereact/tag";
 import { useApiService } from "../../services/ApiService";
 import { useTranslator } from "../../services/TranslatorService";
 import { TokenService } from "../../services/TokenService";
+import { LocalStorageService } from "../../services/LocalStorageService";
 import { WorkoutPlanStartScenario } from "../../enum/WorkoutPlanStartScenario";
 import { WorkoutPlanStartContextDto } from "../../model/entities/workout-plan-recording/WorkoutPlanStartContextDto";
 import { WorkoutPlanDeloadWeekDto } from "../../model/entities/workout-plan-recording/WorkoutPlanDeloadWeekDto";
-import { playDeloadSound, unlockSound } from "../../services/SoundService";
+import {
+  playDeloadSound,
+  playHourSound,
+  unlockSound,
+  unlockSoundOnTaps,
+} from "../../services/SoundService";
 import { formatDuration } from "./WorkoutPlanRecordingGridComponent";
 import WorkoutPlanDeloadComponent, {
   WorkoutPlanDeloadTagComponent,
@@ -21,6 +28,17 @@ const deloadWeekOf = (
   weekNumber: number | undefined,
 ): WorkoutPlanDeloadWeekDto | undefined =>
   startContext?.deloadWeeks?.find((x) => x.weekNumber === weekNumber);
+
+// The timer reading that brings the 1-hour sound and message.
+const HOUR_SECONDS = 60 * 60;
+
+// Keeping the screen on needs a recent browser and an https page, which the live site
+// is. Where it can't be done, the switch is left out rather than shown doing nothing.
+const canKeepScreenOn = "wakeLock" in navigator;
+
+// How many workouts' alerts this device remembers. A workout runs three hours at most,
+// so only the last one or two still matter.
+const HOUR_ALERTS_KEPT = 20;
 
 interface IField {
   workoutPlanId: number;
@@ -56,7 +74,22 @@ export default function WorkoutPlanRecordingActionsComponent({
   const [selectedWeek, setSelectedWeek] = useState<number>(1);
   const [isBusy, setBusy] = useState(false);
 
+  // Remembered on this device, like the theme.
+  const [keepScreenOn, setKeepScreenOn] = useState<boolean>(() =>
+    LocalStorageService.getKeepScreenOn(),
+  );
+  // The device said no, as Android does in battery saver. The switch stays on and
+  // the screen is asked again on the next tap and on coming back to the page.
+  const [isScreenOnRefused, setScreenOnRefused] = useState(false);
+  // The workout whose 1-hour message is showing, until it is closed.
+  const [hourAlertRecordingId, setHourAlertRecordingId] = useState<number | null>(null);
+
   const intervalRef = useRef<number | undefined>(undefined);
+
+  // True from the moment the page is hidden until the server answers again. Meanwhile
+  // the timer counts on from the old start, even for a workout that lapsed while the
+  // phone was put away, so the 1-hour alert waits for that answer.
+  const isTimerUnconfirmedRef = useRef(false);
 
   // When the running recording started, in this device's clock. The timer is worked
   // out from this rather than counted up, because a phone with its screen off stops
@@ -75,6 +108,8 @@ export default function WorkoutPlanRecordingActionsComponent({
 
   const loadStartContext = useCallback(async () => {
     const response = await apiService.getWorkoutPlanStartContext(workoutPlanId);
+    // An answer that comes while the page is hidden goes stale just the same.
+    isTimerUnconfirmedRef.current = document.visibilityState !== "visible";
     setStartContext(response);
     // The server sends elapsed seconds, so a page reload, a new login or another
     // device all pick the timer up where it actually is.
@@ -115,7 +150,10 @@ export default function WorkoutPlanRecordingActionsComponent({
     if (startContext?.scenario !== WorkoutPlanStartScenario.Running) return;
 
     const onVisibilityChange = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible") {
+        isTimerUnconfirmedRef.current = true;
+        return;
+      }
 
       setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
       loadStartContext();
@@ -136,6 +174,101 @@ export default function WorkoutPlanRecordingActionsComponent({
     return () => onRunningDeloadWeekChange?.(null);
   }, [runningDeloadWeek?.weekNumber, runningDeloadWeek?.message]);
 
+  const runningRecordingId =
+    startContext?.scenario === WorkoutPlanStartScenario.Running
+      ? startContext.runningRecording?.id
+      : undefined;
+
+  // While a workout runs, every tap keeps sound allowed for the 1-hour alert. Start
+  // allows it too, but a page reloaded since then needs a tap of its own.
+  useEffect(() => {
+    if (!runningRecordingId) return;
+    return unlockSoundOnTaps();
+  }, [runningRecordingId]);
+
+  // The 1-hour sound and message, once per workout on this device. Only on a page that
+  // is on screen: one that was hidden at the hour gives them when the member comes
+  // back and the server says the workout is still running. The message is kept until
+  // closed, so a phone that reloads the page on the way back still shows it.
+  useEffect(() => {
+    if (!runningRecordingId || elapsedSeconds < HOUR_SECONDS) return;
+    if (document.visibilityState !== "visible" || isTimerUnconfirmedRef.current) return;
+    if (hourAlertRecordingId === runningRecordingId) return;
+
+    const alerts = LocalStorageService.getHourAlerts();
+    const alert = alerts.find((x) => x.recordingId === runningRecordingId);
+    if (alert?.isClosed) return;
+
+    if (!alert) {
+      LocalStorageService.setHourAlerts(
+        [...alerts, { recordingId: runningRecordingId, isClosed: false }].slice(
+          -HOUR_ALERTS_KEPT,
+        ),
+      );
+      playHourSound();
+    }
+    setHourAlertRecordingId(runningRecordingId);
+  }, [runningRecordingId, elapsedSeconds, startContext, hourAlertRecordingId]);
+
+  const onHourAlertClose = () => {
+    LocalStorageService.setHourAlerts(
+      LocalStorageService.getHourAlerts().map((x) =>
+        x.recordingId === hourAlertRecordingId ? { ...x, isClosed: true } : x,
+      ),
+    );
+    setHourAlertRecordingId(null);
+  };
+
+  // Keeps the screen on while the workout runs, if the member turned it on. The browser
+  // lets go whenever the page is hidden, so it is asked again on coming back, and on
+  // a tap for a browser that wants one.
+  useEffect(() => {
+    if (!runningRecordingId || !keepScreenOn || !canKeepScreenOn) return;
+
+    let lock: WakeLockSentinel | undefined;
+    let isAsking = false;
+    let isStopped = false;
+
+    const ask = async () => {
+      if (isStopped || isAsking || document.visibilityState !== "visible") return;
+      if (lock && !lock.released) return;
+
+      isAsking = true;
+      try {
+        const granted = await navigator.wakeLock.request("screen");
+        if (isStopped) {
+          await granted.release();
+        } else {
+          lock = granted;
+          setScreenOnRefused(false);
+        }
+      } catch {
+        if (!isStopped) setScreenOnRefused(true);
+      } finally {
+        isAsking = false;
+      }
+    };
+
+    const askAgain = () => void ask();
+    askAgain();
+    document.addEventListener("visibilitychange", askAgain);
+    window.addEventListener("click", askAgain, true);
+
+    return () => {
+      isStopped = true;
+      document.removeEventListener("visibilitychange", askAgain);
+      window.removeEventListener("click", askAgain, true);
+      lock?.release().catch(() => undefined);
+      setScreenOnRefused(false);
+    };
+  }, [runningRecordingId, keepScreenOn]);
+
+  const onKeepScreenOnChange = (e: InputSwitchChangeEvent) => {
+    const value = !!e.value;
+    setKeepScreenOn(value);
+    LocalStorageService.setKeepScreenOn(value);
+  };
+
   // Two devices can now drive the same plan: the member's phone and the admin's
   // desk. So Start asks the server first, and a workout the other one started in
   // the meantime shows up as running instead of offering a second Start.
@@ -152,9 +285,10 @@ export default function WorkoutPlanRecordingActionsComponent({
 
   const onConfirmStart = async (weekNumber: number) => {
     // Sound is unlocked by the tap itself. Once the server has answered, the browser
-    // no longer counts it as the member's doing.
+    // no longer counts it as the member's doing. Every workout needs it, for the
+    // 1-hour sound, and a deload week also for the sound right after Start.
     const isDeload = !!deloadWeekOf(startContext, weekNumber);
-    if (isDeload) unlockSound();
+    unlockSound();
 
     setBusy(true);
     const started = await apiService.startWorkoutPlanRecording(workoutPlanId, weekNumber);
@@ -187,6 +321,11 @@ export default function WorkoutPlanRecordingActionsComponent({
 
   const scenario = startContext.scenario;
   const isRunning = scenario === WorkoutPlanStartScenario.Running;
+
+  // The 1-hour message fades in, unless the phone asks for less motion. A plain fade:
+  // sliding in would pass over whatever sits above the bar.
+  const isMotionReduced =
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   // The week the dialog's main button starts. When it is a deload week, the dialog
   // opens with the deload panel and the button says so.
@@ -419,7 +558,59 @@ export default function WorkoutPlanRecordingActionsComponent({
   return (
     <>
       <div className="sticky bottom-0 z-1 surface-card border-top-1 surface-border pt-3 mt-3">
+        {/* In the bar, so it stays in view however far down the member has scrolled.
+            It stays until closed or until the workout is finished. */}
+        {isRunning && hourAlertRecordingId === runningRecordingId && (
+          <Message
+            severity="info"
+            className={
+              "w-full mb-3 py-2" +
+              (isMotionReduced ? "" : " fadein animation-duration-500")
+            }
+            content={
+              <div className="flex align-items-center gap-2 w-full">
+                <i className="pi pi-stopwatch text-xl flex-none" />
+                <span className="flex-1 font-semibold">{t("1 hour of training")}</span>
+                <Button
+                  icon="pi pi-times"
+                  rounded
+                  text
+                  severity="secondary"
+                  className="flex-none"
+                  aria-label={t("Close")}
+                  onClick={onHourAlertClose}
+                />
+              </div>
+            }
+          />
+        )}
         {renderActions()}
+        {/* Its own row across the bar. Beside the timer, a narrow column left the
+            label one word per line. */}
+        {isRunning && canKeepScreenOn && (
+          <div className="flex align-items-center gap-2 mt-2">
+            <InputSwitch
+              inputId="keepScreenOn"
+              className="flex-none"
+              checked={keepScreenOn}
+              onChange={onKeepScreenOnChange}
+            />
+            <label
+              htmlFor="keepScreenOn"
+              className="text-sm text-color-secondary cursor-pointer"
+            >
+              {t("Keep screen on")}
+            </label>
+          </div>
+        )}
+        {isRunning && keepScreenOn && isScreenOnRefused && (
+          <div className="flex align-items-start gap-2 mt-1 text-xs text-color-secondary">
+            <i className="pi pi-exclamation-triangle text-xs mt-1" />
+            <span>
+              {t("The device did not allow it, for example in battery saver")}
+            </span>
+          </div>
+        )}
       </div>
 
       <Dialog

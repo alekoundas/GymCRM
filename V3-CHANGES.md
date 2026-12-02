@@ -11,7 +11,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 3 | "First Last (username)" in every grid and dropdown, search by any of them | free | [x] |
 | 2 | Category colours, categories on the booking calendar | 30 | [x] |
 | 5a | Deload week | 40 | [x] |
-| 5b | Sound at 1 hour, keep screen on | 20 | [ ] |
+| 5b | Sound at 1 hour, keep screen on | 20 | [x] |
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [ ] |
 | 4 | Admin statistics | 40 | [ ] |
 | 12 | Email fixes and a review of every app email | free | [ ] |
@@ -218,6 +218,29 @@ Checked on a test database with made-up plans: ticking and unticking a week, sav
 - At 60 minutes from the recording's start (server time): a sound and a message.
 - If the page was hidden at 60 minutes, the alert plays when the member comes back while the workout is still running.
 - Limitation agreed with the owner: it works only while the workout page is open on screen.
+
+**Done.** No server change and no migration: the server already sends the timer's reading.
+
+*Keep screen on.* An «Οθόνη πάντα ανοιχτή» switch on its own row in the timer bar, under the timer and Finish. It is off until the member turns it on, and each phone remembers it for every workout after that. While a workout runs and the page is on screen, the screen stays on. The phone lets go whenever the page is hidden, so it is asked again on coming back and on the next tap. If the phone says no (Android does in battery saver), a short line under the switch says so. A browser that can't do it doesn't show the switch. It needs https, which the live site has.
+
+*1-hour alert.* When the timer reaches 1:00:00, three rising notes play twice, and a «1 ώρα προπόνησης» message with a close button appears at the top of the timer bar. The notes differ from the falling deload notes and are louder, to carry across the gym. It comes once per workout on each device. The message stays until it is closed, even after a reload, and goes away on Finish.
+
+- **Page hidden at the hour** (screen off, another app): the alert comes when the member returns, once the server confirms the workout is still running. A workout that lapsed in the meantime (left running overnight) gives no alert.
+- **Sound needs a tap first.** Start counts, and so does any tap during the workout, which covers a page reloaded since Start. If the phone still holds sound back, the notes play at the next tap within 30 seconds. After that, only the message shows.
+- **Admin page:** the same switch and alert when the admin runs a member's workout.
+
+Three new texts, in all 21 languages. No new tests: the change is all in the client, which has no test suite, so the count stays at 4,118.
+
+Checked on a test database with made-up plans:
+- The switch: on, off, remembered after a reload, asked again after the page was hidden, let go on Finish and on leaving the page, and the warning when refused.
+- The alert at 1:00:00: all six notes in order, the message, once only, kept after a reload until closed, and not shown again after closing.
+- Hidden through the hour, then back: the alert after the server's answer. A lapsed workout: no alert.
+- Held-back sound: played on a tap within 30 seconds, dropped after.
+- The deload sound still plays. The admin page. Dark and light themes. Phone width.
+
+The test browser refuses to keep a screen on at all, so the granted case was checked with a stand-in that behaves like a phone. One look on a real phone after publishing is still worth it.
+
+Noted, not changed: on the admin page at 1024 px wide with the side menu open, the plan column is too narrow for the timer bar (the timer and Finish already overlapped there before this item). At 1440 px it fits.
 
 ## 9. Dialog after Stop (20 + 20)
 
