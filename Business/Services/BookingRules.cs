@@ -102,6 +102,11 @@ namespace Business.Services
         public static DateTime GymNow(TimeProvider timeProvider) =>
             TimeZoneInfo.ConvertTimeFromUtc(timeProvider.GetUtcNow().UtcDateTime, GymTimeZone);
 
+        // The gym's wall clock at a moment kept in UTC, such as when a workout started.
+        // Sqlite hands the column back with no kind, and it is UTC whatever it says.
+        public static DateTime GymTime(DateTime utc) =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), GymTimeZone);
+
         private static Expression<Func<TrainGroupParticipant, bool>> Bind(DateTime date, bool countSkipped)
         {
             Expression dateValue = Expression.Field(Expression.Constant(new Holder<DateTime> { Value = date }), nameof(Holder<DateTime>.Value));

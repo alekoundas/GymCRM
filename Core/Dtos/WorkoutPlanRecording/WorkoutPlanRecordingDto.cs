@@ -14,6 +14,10 @@ namespace Core.Dtos.WorkoutPlanRecording
         public int? WorkoutPlanId { get; set; }
         public string WorkoutPlanTitle { get; set; } = string.Empty;
 
+        // The member's answers after Stop. Empty when there were none.
+        public int? Tiredness { get; set; }
+        public bool? HadProblem { get; set; }
+
         public string UserId { get; set; } = "";
         public UserDto? User { get; set; }
 

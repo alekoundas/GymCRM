@@ -245,6 +245,7 @@ namespace API.Tests.Controllers
 
             (await controller.Start(new WorkoutPlanStartRequestDto())).Messages["error"].ShouldBe([English.Invalid]);
             (await controller.Stop(1)).Messages["error"].ShouldBe([English.Invalid]);
+            (await controller.Feedback(1, new WorkoutPlanFeedbackRequestDto { Tiredness = 10 })).Messages["error"].ShouldBe([English.Invalid]);
         }
 
         private sealed class EmptyHanded : IWorkoutPlanRecordingService
@@ -255,6 +256,11 @@ namespace API.Tests.Controllers
             }
 
             public Task<WorkoutPlanRecordingResult> StopAsync(int recordingId, Guid callerId, bool callerIsAdmin)
+            {
+                return Task.FromResult(new WorkoutPlanRecordingResult { IsSucceed = true, ErrorKey = TranslationKeys.Invalid_data_provided });
+            }
+
+            public Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, int tiredness, string? problem)
             {
                 return Task.FromResult(new WorkoutPlanRecordingResult { IsSucceed = true, ErrorKey = TranslationKeys.Invalid_data_provided });
             }
@@ -278,6 +284,107 @@ namespace API.Tests.Controllers
             {
                 throw new NotSupportedException();
             }
+        }
+
+
+        // ================================================================
+        // The answers after Stop
+        // ================================================================
+
+        private Task<ApiResult<WorkoutPlanRecordingDto>> AnswerAsync(Caller caller, object id, object body)
+        {
+            return PostAsync<WorkoutPlanRecordingDto>(caller, $"{Url}/Feedback/{id}", body);
+        }
+
+        private WorkoutPlanRecording StoppedOne()
+        {
+            return Seed.Recording(_plan, MinutesAgo(60), completedOn: MinutesAgo(10));
+        }
+
+        private string MariasHistory()
+        {
+            return Database.Read(db => db.Users.Single(x => x.Id == _maria.Id)).MedicalHistory;
+        }
+
+        [Fact]
+        public async Task A_member_answers_after_stopping_and_the_problem_goes_to_their_history()
+        {
+            WorkoutPlanRecording recording = StoppedOne();
+            string day = TimeZoneInfo.ConvertTimeFromUtc(recording.StartedOn, TimeZoneInfo.FindSystemTimeZoneById("Europe/Athens"))
+                .ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+            ApiResult<WorkoutPlanRecordingDto> result = await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 14, problem = "My right shoulder hurt" });
+
+            result.ShouldSucceed(English.Of(TranslationKeys.Answers_saved));
+            result.Value.Id.ShouldBe(recording.Id);
+            result.Value.Tiredness.ShouldBe(14);
+            result.Value.HadProblem.ShouldBe(true);
+            result.Value.DurationSeconds.ShouldBe(3000);
+
+            All().Single().Tiredness.ShouldBe(14);
+            All().Single().HadProblem.ShouldBe(true);
+            MariasHistory().ShouldBe($"<p><strong>{day} · Legs</strong></p><p>My right shoulder hurt</p>");
+        }
+
+        [Fact]
+        public async Task All_good_leaves_the_history_alone()
+        {
+            WorkoutPlanRecording recording = StoppedOne();
+
+            ApiResult<WorkoutPlanRecordingDto> result = await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 3 });
+
+            result.ShouldSucceed(English.Of(TranslationKeys.Answers_saved));
+            result.Value.HadProblem.ShouldBe(false);
+            MariasHistory().ShouldBeEmpty();
+        }
+
+        // An admin who stopped it for her does not answer for her either.
+        [Fact]
+        public async Task Answering_is_for_the_member_alone()
+        {
+            WorkoutPlanRecording recording = StoppedOne();
+            object body = new { tiredness = 10, problem = "Shoulder" };
+
+            (await AnswerAsync(Admin(_nikos), recording.Id, body)).ShouldFail(English.NotAuthorized);
+            (await AnswerAsync(Member(_nikos), recording.Id, body)).ShouldFail(English.NotAuthorized);
+            (await AnswerAsync(Caller.Of(_maria, "WorkoutPlanRecordings_View", "WorkoutPlanRecordings_Edit", "WorkoutPlanRecordingsAdmin_View"), recording.Id, body)).ShouldFail(English.NotAuthorized);
+            (await AnswerAsync(Caller.WithNoId("WorkoutPlanRecordings_Add"), recording.Id, body)).ShouldFail(English.NotSignedIn);
+            (await AnswerAsync(Member(_maria), 99, body)).ShouldFail(English.NotFound("WorkoutPlanRecording"));
+            (await AnswerAsync(Member(_maria), "x", body)).ShouldBeBad("The value 'x' is not valid.");
+
+            All().Single().Tiredness.ShouldBeNull();
+            MariasHistory().ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task What_cannot_be_answered_is_said_in_words()
+        {
+            WorkoutPlanRecording running = Seed.Recording(_plan, MinutesAgo(5));
+            WorkoutPlanRecording stopped = Seed.Recording(Seed.Plan(_maria), MinutesAgo(60), completedOn: MinutesAgo(10));
+
+            (await AnswerAsync(Member(_maria), running.Id, new { tiredness = 10 })).ShouldFail(English.Invalid);
+
+            (await AnswerAsync(Member(_maria), stopped.Id, new { tiredness = 10, problem = "Shoulder" })).ShouldSucceed(English.Of(TranslationKeys.Answers_saved));
+            (await AnswerAsync(Member(_maria), stopped.Id, new { tiredness = 11, problem = "Shoulder" })).ShouldFail(English.Of(TranslationKeys.The_answers_for_this_workout_are_already_saved));
+
+            All().Select(x => x.Tiredness).ShouldBe([null, 10]);
+            MariasHistory().Split("Shoulder").Length.ShouldBe(2);
+        }
+
+        [Fact]
+        public async Task The_answers_are_checked_before_anything_is_written()
+        {
+            WorkoutPlanRecording recording = StoppedOne();
+
+            (await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 0 })).ShouldBeBad(English.Invalid);
+            (await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 21 })).ShouldBeBad(English.Invalid);
+            (await AnswerAsync(Member(_maria), recording.Id, new { problem = "Shoulder" })).ShouldBeBad(English.Invalid);
+            (await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 10, problem = new string('x', 2001) })).ShouldBeBad(English.Invalid);
+
+            All().Single().Tiredness.ShouldBeNull();
+            MariasHistory().ShouldBeEmpty();
+
+            (await AnswerAsync(Member(_maria), recording.Id, new { tiredness = 20, problem = new string('x', 2000) })).ShouldSucceed(English.Of(TranslationKeys.Answers_saved));
         }
 
 
@@ -413,6 +520,36 @@ namespace API.Tests.Controllers
             List<WorkoutPlanRecordingDto> rows = (await PostAsync<DataTableDto<WorkoutPlanRecordingDto>>(Member(_maria), Url + "/GetDataTable", SortedGrid<WorkoutPlanRecordingDto>(("durationSeconds", 1)))).Value.Data!.ToList();
 
             rows.Select(x => x.Id!.Value).ShouldBe([shorter.Id, longer.Id]);
+        }
+
+        [Fact]
+        public async Task Each_row_has_its_answers_and_the_grid_finds_the_ones_with_a_problem()
+        {
+            WorkoutPlanRecording problem = Seed.Recording(_plan, MinutesAgo(300), completedOn: MinutesAgo(250), change: x => { x.Tiredness = 18; x.HadProblem = true; });
+            WorkoutPlanRecording allGood = Seed.Recording(_plan, MinutesAgo(200), completedOn: MinutesAgo(150), change: x => { x.Tiredness = 6; x.HadProblem = false; });
+            Seed.Recording(_plan, MinutesAgo(100), completedOn: MinutesAgo(50));
+
+            (await GridAsync(Admin(_nikos))).Data!.OrderBy(x => x.Id).Select(x => $"{x.Tiredness} {x.HadProblem}").ShouldBe(["18 True", "6 False", " "]);
+
+            (await GridAsync(Admin(_nikos), Filter("hadProblem", "true", DataTableFiltersEnum.equals))).Data!.Select(x => x.Id!.Value).ShouldBe([problem.Id]);
+            (await GridAsync(Admin(_nikos), Filter("hadProblem", "false", DataTableFiltersEnum.equals))).Data!.Select(x => x.Id!.Value).ShouldBe([allGood.Id]);
+
+            // Her own, and still nobody else's.
+            Seed.Recording(Seed.Plan(_nikos), MinutesAgo(300), completedOn: MinutesAgo(250), change: x => { x.Tiredness = 19; x.HadProblem = true; });
+            (await GridAsync(Member(_maria), Filter("hadProblem", "true", DataTableFiltersEnum.equals))).Data!.Select(x => x.Id!.Value).ShouldBe([problem.Id]);
+        }
+
+        [Fact]
+        public async Task It_sorts_by_tiredness()
+        {
+            WorkoutPlanRecording hard = Seed.Recording(_plan, MinutesAgo(300), completedOn: MinutesAgo(250), change: x => x.Tiredness = 15);
+            WorkoutPlanRecording light = Seed.Recording(_plan, MinutesAgo(200), completedOn: MinutesAgo(150), change: x => x.Tiredness = 4);
+            WorkoutPlanRecording skipped = Seed.Recording(_plan, MinutesAgo(100), completedOn: MinutesAgo(50));
+
+            List<WorkoutPlanRecordingDto> rows = (await PostAsync<DataTableDto<WorkoutPlanRecordingDto>>(Member(_maria), Url + "/GetDataTable", SortedGrid<WorkoutPlanRecordingDto>(("tiredness", 1)))).Value.Data!.ToList();
+
+            // Sqlite puts the empty ones first.
+            rows.Select(x => x.Id!.Value).ShouldBe([skipped.Id, light.Id, hard.Id]);
         }
 
         [Fact]

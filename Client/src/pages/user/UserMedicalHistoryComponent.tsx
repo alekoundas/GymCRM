@@ -1,12 +1,18 @@
 import RichTextAreaComponent from "../../components/core/text-area/RichTextAreaComponent";
 import { Button } from "primereact/button";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUserStore } from "../../stores/UserStore";
 import { UserDto } from "../../model/entities/user/UserDto";
 import { useApiService } from "../../services/ApiService";
 import { useTranslator } from "../../services/TranslatorService";
 
-export default function UserMedicalHistoryComponent() {
+interface IField {
+  // Brings the end of the history into view once it has loaded. The newest entry is
+  // there, such as a problem the member has just written after a workout.
+  isEndShown?: boolean;
+}
+
+export default function UserMedicalHistoryComponent({ isEndShown }: IField) {
   const { t } = useTranslator();
   const apiService = useApiService();
   const { userDto, updateUserDto } = useUserStore();
@@ -15,10 +21,34 @@ export default function UserMedicalHistoryComponent() {
   const [isSaving, setIsSaving] = useState(false);
   const [text, setText] = useState(userDto?.medicalHistory ?? "");
 
+  const editorRef = useRef<HTMLDivElement>(null);
+  const isEndReached = useRef(false);
+
   // The profile loads after this mounts, so the box has to follow the store.
   useEffect(() => {
     setText(userDto?.medicalHistory ?? "");
   }, [userDto]);
+
+  // Once, when the history arrives. The editor draws it a moment later, so the last
+  // line is looked for after that rather than straight away.
+  useEffect(() => {
+    if (!isEndShown || isEndReached.current || !userDto?.medicalHistory) return;
+
+    const timer = window.setTimeout(() => {
+      const lastLine = editorRef.current?.querySelector(".ql-editor > :last-child");
+      if (!lastLine) return;
+
+      isEndReached.current = true;
+      const isMotionReduced =
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      lastLine.scrollIntoView({
+        block: "center",
+        behavior: isMotionReduced ? "auto" : "smooth",
+      });
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [isEndShown, userDto?.medicalHistory]);
 
   const handleCancel = () => {
     setText(userDto?.medicalHistory ?? "");
@@ -87,7 +117,10 @@ export default function UserMedicalHistoryComponent() {
         `}
       </style>
 
-      <div className="medical-history">
+      <div
+        ref={editorRef}
+        className="medical-history"
+      >
         <RichTextAreaComponent
           value={text}
           isEnabled={isEditing}

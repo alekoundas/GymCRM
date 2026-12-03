@@ -12,7 +12,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 2 | Category colours, categories on the booking calendar | 30 | [x] |
 | 5a | Deload week | 40 | [x] |
 | 5b | Sound at 1 hour, keep screen on | 20 | [x] |
-| 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [ ] |
+| 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [x] |
 | 4 | Admin statistics | 40 | [ ] |
 | 12 | Email fixes and a review of every app email | free | [ ] |
 | 13 | Modern train-group dialog on the admin calendar | free | [ ] |
@@ -198,7 +198,7 @@ The sound code is written here and reused by 5b.
 
 **Done.** One migration, generated with the EF CLI: `Migration_23` adds `IsDeload` (true/false, false by default) to `WorkoutPlanRuleWeeks`, so every existing week stays a normal week.
 
-*Rule form.* Each week has an "Εβδομάδα αποφόρτισης" checkbox beside its message. When it is ticked and the message is empty, the box shows the default line as a hint: "Αυτή την εβδομάδα προπονήσου πιο ελαφριά, με λιγότερα κιλά και σωστή τεχνική". That is the line the member sees when the trainer writes nothing.
+*Rule form.* Each week has an "Εβδομάδα αποφόρτισης" checkbox beside its message. When the trainer writes nothing for a deload week, the member sees a default line: "Αυτή την εβδομάδα προπονήσου πιο ελαφριά, με λιγότερα κιλά και σωστή τεχνική". The empty message box first showed that line as a hint; the hint was removed on 2026-12-03, so the box stays blank.
 
 *Start dialog.* The panel shows whenever the week the main button starts is a deload week, in every case: a plan's first workout, "same week or next" (staying on a deload week), a finished week whose next week is a deload week, and "away too long", where it follows the week the member picks. In "same week or next", the "Προχώρα στην Εβδομάδα N" button starts at once with no panel to read, so it carries a "Deload" tag when week N is a deload week (an addition to the plan above).
 
@@ -258,6 +258,35 @@ Order from the owner: tiredness first, then "how did it go, any problem?".
 - **After saving with a problem:**
   - Refresh the profile's copy of the user, or the tab shows the old text and a later Save there would erase the new entry.
   - Open the profile on the Medical History tab. `UserProfilePage.tsx` can't select a tab from the URL yet, so add that (for example `?tab=medical-history`).
+
+**Done.** One migration, generated with the EF CLI: `Migration_24` adds `Tiredness` (a number) and `HadProblem` (yes/no) to `WorkoutPlanRecordings`, both empty by default, so every earlier workout has no answers.
+
+*Who is asked.* The member, right after pressing Stop on their own workout. An admin who stops a member's workout is not asked; an admin's own workout asks as usual. A workout that lapses after 3 hours is never asked.
+
+*The dialog.* As in the mockup: "Η προπόνηση ολοκληρώθηκε", with the plan and the time as the timer shows it ("nov26 day2 · 52:10" rather than "52 λεπτά"). The twenty numbers stay neutral until one is picked. The picked one turns green (1-8), amber (9-12) or red (13-20), and the line beside the question reads "14 · Δύσκολη". Both questions are required: Save with one unanswered shows what is missing under it. "Είχα πρόβλημα" opens the day and plan label, a box for up to 2,000 characters, and "Μπαίνει στο τέλος του ιατρικού σου ιστορικού". "Παράλειψη" or the X closes it with nothing saved; the workout is already stopped.
+
+*Saving.* "Όλα καλά" saves, closes and stays on the plan. With a problem the button reads "Αποθήκευση και άνοιγμα ιστορικού": it saves, then opens the profile on the Medical History tab, read afresh from the server, and scrolls to the end, where the new entry is. A failed save keeps the dialog open, to try again or skip.
+
+*Server.* One new address, `POST WorkoutPlanRecordings/Feedback/{id}`, for the workout's own member once the workout is stopped. Tiredness must be 1-20. The answers are saved once; a second try is refused with "Οι απαντήσεις για αυτή την προπόνηση έχουν ήδη αποθηκευτεί."
+
+*Medical history entry.* A bold "03/12/2026 · nov26 day2" line, then each line of the member's text as a line of its own. The day is the gym's (Greek time) on the day the workout started, and the title is the one stored with the workout, so the phone cannot change either. The text appears exactly as typed and cannot add formatting. An empty history starts with the entry.
+
+*Recordings grid.* Two new columns, in the member's recordings and on the admin page: "Κούραση" (the number and its band, in its colour) and "Πρόβλημα" ("Ναι" with a warning tag, "Όχι", or "—" when there are no answers). Both sort. "Πρόβλημα" has a Ναι/Όχι filter, which is kept in the address like the other filters.
+
+*Profile.* A link can open any tab with `?tab=`: `details`, `phone-numbers`, `subscriptions`, `medical-history`, `health-questions`, `attendances`, `next-trainings`. Choosing a tab does not change the address.
+
+19 new texts on screen and one new server message, in all 21 language files (Greek and English; the others show English for now, like the other workout texts). 45 new tests (4,163 in all). Each part of the server change was switched off in turn (22 changes), and a test caught every one.
+
+Checked on a test database with made-up plans:
+- Save with nothing picked, then with an empty problem box: the right messages, gone once answered.
+- 1, 10, 14 and 20: the right colour and line.
+- A problem of two lines with `<b>` and `&` in it: saved, and the profile opened on the history, scrolled to the new entry after the earlier text, shown as typed.
+- "Όλα καλά": closed and stayed. "Παράλειψη" and the X after picking a number: nothing saved.
+- The new columns, both filter values, sorting by tiredness, the filter after a reload.
+- An admin stopping a member's workout: no dialog. The admin's own workout: the dialog.
+- Phone width, a dark and a light theme.
+
+Noted, not changed: the two columns make the recordings grid wider. On the admin page with the side menu open it now scrolls sideways even at 1920 px (it already did below about 1,700 px), and the member's recordings window scrolls below about 1,550 px. On phones it already scrolled.
 
 ## 4. Admin statistics (40)
 

@@ -636,8 +636,10 @@ WorkoutPlanRecording
   createdBy_Id: text
   createdOn: date
   durationSeconds: number?
+  hadProblem: yes or no?
   id: number
   startedOn: date
+  tiredness: number?
   user: User
   userId: id
   weekNumber: number
@@ -650,10 +652,12 @@ WorkoutPlanRecordingDto
   createdOn: date
   durationSeconds: number?
   elapsedSeconds: number?
+  hadProblem: yes or no?
   id: number?
   isIncomplete: yes or no
   isRunning: yes or no
   startedOn: date
+  tiredness: number?
   user: UserDto
   userId: text
   weekNumber: number

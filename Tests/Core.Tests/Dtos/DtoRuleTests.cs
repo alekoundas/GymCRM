@@ -240,6 +240,8 @@ namespace Core.Tests.Dtos
             { typeof(UserRegisterRequestDto), nameof(UserRegisterRequestDto.FirstName), 50, TranslationKeys.FirstName_cannot_exceed_50_characters },
             { typeof(UserRegisterRequestDto), nameof(UserRegisterRequestDto.LastName), 50, TranslationKeys.LastName_cannot_exceed_50_characters },
             { typeof(UserRegisterRequestDto), nameof(UserRegisterRequestDto.Address), 100, TranslationKeys.Address_cannot_exceed_200_characters },
+            // The box on the page stops at the limit, so the plain message does.
+            { typeof(WorkoutPlanFeedbackRequestDto), nameof(WorkoutPlanFeedbackRequestDto.Problem), 2000, TranslationKeys.Invalid_data_provided },
         };
 
         [Theory]
@@ -305,6 +307,8 @@ namespace Core.Tests.Dtos
             { typeof(WorkoutPlanRuleWeekAddDto), nameof(WorkoutPlanRuleWeekAddDto.MaxRecordings), 1, 5, Required },
             { typeof(WorkoutPlanRuleWeekDto), nameof(WorkoutPlanRuleWeekDto.WeekNumber), 1, 15, Required },
             { typeof(WorkoutPlanRuleWeekDto), nameof(WorkoutPlanRuleWeekDto.MaxRecordings), 1, 5, Required },
+            // Nothing sent is 0, outside the scale, so it needs no Required of its own.
+            { typeof(WorkoutPlanFeedbackRequestDto), nameof(WorkoutPlanFeedbackRequestDto.Tiredness), 1, 20, TranslationKeys.Invalid_data_provided },
         };
 
         [Theory]

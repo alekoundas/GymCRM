@@ -349,8 +349,10 @@ WorkoutPlanRecordings
   CreatedBy_Id: TEXT
   CreatedOn: TEXT
   DurationSeconds: INTEGER, may be empty
+  HadProblem: INTEGER, may be empty
   Id: INTEGER, made OnAdd
   StartedOn: TEXT
+  Tiredness: INTEGER, may be empty
   UserId: TEXT
   WeekNumber: INTEGER
   WorkoutPlanId: INTEGER, may be empty

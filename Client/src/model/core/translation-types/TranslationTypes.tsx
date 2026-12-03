@@ -479,6 +479,25 @@
   'Keep screen on': string;
   '1 hour of training': string;
   'The device did not allow it, for example in battery saver': string;
+  'Workout complete': string;
+  'How tired did you get today?': string;
+  'Pick from 1 to 20': string;
+  'Very light': string;
+  'Light': string;
+  'Moderate': string;
+  'Hard': string;
+  'Exhausting': string;
+  'Choose how tired you got': string;
+  'How did it go? Was there any problem?': string;
+  'All good': string;
+  'I had a problem': string;
+  'Tell us if everything went well': string;
+  'For example, my right shoulder hurt on the presses after the third set': string;
+  'It goes at the end of your medical history': string;
+  'Write what happened': string;
+  'Save and open history': string;
+  'Tiredness': string;
+  'Problem': string;
     }
 
 

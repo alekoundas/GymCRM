@@ -673,10 +673,12 @@ WorkoutPlanRecording -> WorkoutPlanRecordingDto
   CreatedOn: CreatedOn
   DurationSeconds: DurationSeconds
   ElapsedSeconds: ignored
+  HadProblem: HadProblem
   Id: Id
   IsIncomplete: ignored
   IsRunning: ignored
   StartedOn: StartedOn
+  Tiredness: Tiredness
   User: User
   UserId: UserId
   WeekNumber: WeekNumber
@@ -687,8 +689,10 @@ WorkoutPlanRecordingDto -> WorkoutPlanRecording
   CompletedOn: CompletedOn
   CreatedOn: CreatedOn
   DurationSeconds: DurationSeconds
+  HadProblem: HadProblem
   Id: Id
   StartedOn: StartedOn
+  Tiredness: Tiredness
   User: ignored
   UserId: UserId
   WeekNumber: WeekNumber

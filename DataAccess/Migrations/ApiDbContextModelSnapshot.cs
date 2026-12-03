@@ -1011,8 +1011,14 @@ namespace DataAccess.Migrations
                     b.Property<int?>("DurationSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("HadProblem")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("StartedOn")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Tiredness")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");

@@ -856,5 +856,214 @@ namespace Business.Tests.Services
             db.WorkoutPlanRecordings.Count().ShouldBe(2);
             db.WorkoutPlans.Single().CurrentWeek.ShouldBe(2);
         }
+
+
+        // ================================================================
+        // The answers after Stop
+        // ================================================================
+
+        // 00:30 on the 25th at the gym, still the 24th in UTC.
+        private static readonly DateTime LateOnThe24th = new DateTime(2026, 11, 24, 22, 30, 0, DateTimeKind.Utc);
+
+        private WorkoutPlanRecording Stopped(User member, string planTitle = "nov26 day2")
+        {
+            WorkoutPlan plan = _seed.Plan(member, change: x => x.Title = planTitle);
+
+            return _seed.Recording(plan, LateOnThe24th, 1, LateOnThe24th.AddMinutes(50));
+        }
+
+        private string MedicalHistoryOf(User member)
+        {
+            return _database.Read(db => db.Users.Single(x => x.Id == member.Id)).MedicalHistory;
+        }
+
+        [Fact]
+        public async Task All_good_writes_the_tiredness_and_leaves_the_history_alone()
+        {
+            User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
+            WorkoutPlanRecording recording = Stopped(member);
+
+            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, member.Id, 14, null);
+
+            result.IsSucceed.ShouldBeTrue();
+            result.Recording.ShouldNotBeNull().Tiredness.ShouldBe(14);
+
+            WorkoutPlanRecording saved = _database.Read(db => db.WorkoutPlanRecordings.Single());
+            saved.Tiredness.ShouldBe(14);
+            saved.HadProblem.ShouldBe(false);
+            MedicalHistoryOf(member).ShouldBe("<p>Knee</p>");
+
+            // And nothing else about it.
+            saved.CompletedOn.ShouldBe(recording.CompletedOn);
+            saved.DurationSeconds.ShouldBe(3000);
+        }
+
+        [Fact]
+        public async Task A_problem_goes_to_the_end_of_the_medical_history_under_the_day_and_the_plan()
+        {
+            User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
+            WorkoutPlanRecording recording = Stopped(member);
+
+            (await _service.SaveFeedbackAsync(recording.Id, member.Id, 17, "  My right shoulder hurt  ")).IsSucceed.ShouldBeTrue();
+
+            WorkoutPlanRecording saved = _database.Read(db => db.WorkoutPlanRecordings.Single());
+            saved.Tiredness.ShouldBe(17);
+            saved.HadProblem.ShouldBe(true);
+            MedicalHistoryOf(member).ShouldBe("<p>Knee</p><p><strong>25/11/2026 · nov26 day2</strong></p><p>My right shoulder hurt</p>");
+        }
+
+        [Fact]
+        public async Task Only_the_members_history_is_written()
+        {
+            User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
+            WorkoutPlanRecording recording = Stopped(member);
+            _database.Change(db => db.Users.Single(x => x.Id == _other.Id).MedicalHistory = "<p>Back</p>");
+
+            await _service.SaveFeedbackAsync(recording.Id, member.Id, 17, "Shoulder");
+
+            MedicalHistoryOf(_other).ShouldBe("<p>Back</p>");
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   \r\n  ")]
+        public async Task A_problem_of_nothing_is_no_problem(string? problem)
+        {
+            User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
+            WorkoutPlanRecording recording = Stopped(member);
+
+            (await _service.SaveFeedbackAsync(recording.Id, member.Id, 5, problem)).IsSucceed.ShouldBeTrue();
+
+            _database.Read(db => db.WorkoutPlanRecordings.Single()).HadProblem.ShouldBe(false);
+            MedicalHistoryOf(member).ShouldBe("<p>Knee</p>");
+        }
+
+        [Theory]
+        [InlineData(1, true)]
+        [InlineData(20, true)]
+        [InlineData(0, false)]
+        [InlineData(21, false)]
+        [InlineData(-1, false)]
+        public async Task Tiredness_is_from_1_to_20(int tiredness, bool isTaken)
+        {
+            WorkoutPlanRecording recording = Stopped(_member);
+
+            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, _member.Id, tiredness, "Shoulder");
+
+            if (isTaken)
+                result.IsSucceed.ShouldBeTrue();
+            else
+            {
+                ShouldFail(result, TranslationKeys.Invalid_data_provided);
+                _database.Read(db => db.WorkoutPlanRecordings.Single()).Tiredness.ShouldBeNull();
+                MedicalHistoryOf(_member).ShouldBeEmpty();
+            }
+        }
+
+        [Fact]
+        public async Task A_recording_that_is_not_there_has_no_answers()
+        {
+            ShouldFail(await _service.SaveFeedbackAsync(99, _member.Id, 10, null), TranslationKeys.Requested_0_not_found, "WorkoutPlanRecording");
+        }
+
+        // An admin who stopped it for the member is somebody else too.
+        [Fact]
+        public async Task Only_the_member_answers()
+        {
+            WorkoutPlanRecording recording = Stopped(_member);
+
+            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _other.Id, 10, "Shoulder"), TranslationKeys.User_is_not_authorized_to_perform_this_action);
+
+            WorkoutPlanRecording after = _database.Read(db => db.WorkoutPlanRecordings.Single());
+            after.Tiredness.ShouldBeNull();
+            after.HadProblem.ShouldBeNull();
+            MedicalHistoryOf(_member).ShouldBeEmpty();
+        }
+
+        [Theory]
+        // Still running, and lapsed without a stop.
+        [InlineData(5)]
+        [InlineData(181)]
+        public async Task A_workout_that_was_not_stopped_has_no_answers(int minutesAgo)
+        {
+            WorkoutPlanRecording recording = _seed.Recording(_seed.Plan(_member), DateTime.UtcNow.AddMinutes(-minutesAgo));
+
+            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, 10, "Shoulder"), TranslationKeys.Invalid_data_provided);
+
+            _database.Read(db => db.WorkoutPlanRecordings.Single()).Tiredness.ShouldBeNull();
+            MedicalHistoryOf(_member).ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task The_answers_are_given_once()
+        {
+            WorkoutPlanRecording recording = Stopped(_member);
+            await _service.SaveFeedbackAsync(recording.Id, _member.Id, 12, "Shoulder");
+
+            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, 3, "Shoulder"), TranslationKeys.The_answers_for_this_workout_are_already_saved);
+
+            _database.Read(db => db.WorkoutPlanRecordings.Single()).Tiredness.ShouldBe(12);
+            MedicalHistoryOf(_member).ShouldBe("<p><strong>25/11/2026 · nov26 day2</strong></p><p>Shoulder</p>");
+        }
+
+        // The gym's day, in winter (UTC+2) and in summer (UTC+3), whatever kind the time comes with.
+        [Theory]
+        [InlineData("2026-11-24T21:59:00", "24/11/2026")]
+        [InlineData("2026-11-24T22:00:00", "25/11/2026")]
+        [InlineData("2026-07-01T20:59:00", "01/07/2026")]
+        [InlineData("2026-07-01T21:00:00", "02/07/2026")]
+        public void The_day_is_the_gyms(string startedOnUtc, string day)
+        {
+            DateTime moment = DateTime.Parse(startedOnUtc, System.Globalization.CultureInfo.InvariantCulture);
+
+            foreach (DateTimeKind kind in new[] { DateTimeKind.Utc, DateTimeKind.Unspecified })
+                WorkoutPlanRecordingService.AddProblemToMedicalHistory("", DateTime.SpecifyKind(moment, kind), "Legs", "Hurt")
+                    .ShouldBe($"<p><strong>{day} · Legs</strong></p><p>Hurt</p>");
+        }
+
+        [Fact]
+        public void Each_line_is_a_paragraph_and_a_blank_one_is_kept()
+        {
+            WorkoutPlanRecordingService.AddProblemToMedicalHistory("", LateOnThe24th, "Legs", "\n First line \r\n\r\nThird line\rFourth line\n\n")
+                .ShouldBe("<p><strong>25/11/2026 · Legs</strong></p><p>First line</p><p><br></p><p>Third line</p><p>Fourth line</p>");
+        }
+
+        // What the member writes and what the trainer called the plan are text, never markup.
+        [Fact]
+        public void The_text_and_the_title_cannot_add_markup()
+        {
+            WorkoutPlanRecordingService.AddProblemToMedicalHistory("", LateOnThe24th, "<b>Legs</b> & arms", "<img src=x onerror=alert(1)> & ώμος")
+                .ShouldBe("<p><strong>25/11/2026 · &lt;b&gt;Legs&lt;/b&gt; &amp; arms</strong></p><p>&lt;img src=x onerror=alert(1)&gt; &amp; ώμος</p>");
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("  ")]
+        [InlineData("<p><br></p>")]
+        [InlineData(" <p><br></p> ")]
+        public void A_history_with_nothing_in_it_starts_with_the_entry(string? history)
+        {
+            WorkoutPlanRecordingService.AddProblemToMedicalHistory(history, LateOnThe24th, "Legs", "Hurt")
+                .ShouldBe("<p><strong>25/11/2026 · Legs</strong></p><p>Hurt</p>");
+        }
+
+        [Fact]
+        public void A_history_ending_in_an_empty_line_keeps_it()
+        {
+            WorkoutPlanRecordingService.AddProblemToMedicalHistory("<p>Knee</p><p><br></p>", LateOnThe24th, "Legs", "Hurt")
+                .ShouldBe("<p>Knee</p><p><br></p><p><strong>25/11/2026 · Legs</strong></p><p>Hurt</p>");
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("  ")]
+        public void A_plan_with_no_title_leaves_the_day(string? title)
+        {
+            WorkoutPlanRecordingService.AddProblemToMedicalHistory("", LateOnThe24th, title, "Hurt")
+                .ShouldBe("<p><strong>25/11/2026</strong></p><p>Hurt</p>");
+        }
     }
 }

@@ -9,6 +9,9 @@ export interface WorkoutPlanRecordingDto {
   weekNumber: number;
   workoutPlanId?: number;
   workoutPlanTitle: string;
+  // The member's answers after Stop, 1-20 and yes/no. Empty when there were none.
+  tiredness?: number;
+  hadProblem?: boolean;
   userId: string;
   user?: UserDto;
   isRunning: boolean;
@@ -27,6 +30,8 @@ export class WorkoutPlanRecordingDto implements WorkoutPlanRecordingDto {
   weekNumber: number = 0;
   workoutPlanId?: number = undefined;
   workoutPlanTitle: string = "";
+  tiredness?: number = undefined;
+  hadProblem?: boolean = undefined;
   userId: string = "";
   user?: UserDto = undefined;
   isRunning: boolean = false;

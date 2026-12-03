@@ -76,6 +76,7 @@ namespace Core.Tests.Dtos
             [typeof(WorkoutPlanAddDto)] = () => new WorkoutPlanAddDto { Title = "Legs", UserId = "1" },
             [typeof(WorkoutPlanDto)] = () => new WorkoutPlanDto { Title = "Legs", UserId = "1" },
             [typeof(WorkoutPlanStartRequestDto)] = () => new WorkoutPlanStartRequestDto { WorkoutPlanId = 1, WeekNumber = 1 },
+            [typeof(WorkoutPlanFeedbackRequestDto)] = () => new WorkoutPlanFeedbackRequestDto { Tiredness = 10 },
             [typeof(WorkoutPlanRuleAddDto)] = () => new WorkoutPlanRuleAddDto { Name = "Four weeks" },
             [typeof(WorkoutPlanRuleDto)] = () => new WorkoutPlanRuleDto { Name = "Four weeks" },
             [typeof(WorkoutPlanRuleWeekAddDto)] = () => new WorkoutPlanRuleWeekAddDto { WeekNumber = 1 },

@@ -11,6 +11,7 @@ import { LocalStorageService } from "../../services/LocalStorageService";
 import { WorkoutPlanStartScenario } from "../../enum/WorkoutPlanStartScenario";
 import { WorkoutPlanStartContextDto } from "../../model/entities/workout-plan-recording/WorkoutPlanStartContextDto";
 import { WorkoutPlanDeloadWeekDto } from "../../model/entities/workout-plan-recording/WorkoutPlanDeloadWeekDto";
+import { WorkoutPlanRecordingDto } from "../../model/entities/workout-plan-recording/WorkoutPlanRecordingDto";
 import {
   playDeloadSound,
   playHourSound,
@@ -21,6 +22,7 @@ import { formatDuration } from "./WorkoutPlanRecordingGridComponent";
 import WorkoutPlanDeloadComponent, {
   WorkoutPlanDeloadTagComponent,
 } from "./WorkoutPlanDeloadComponent";
+import WorkoutPlanFeedbackDialogComponent from "./WorkoutPlanFeedbackDialogComponent";
 
 // The rule's deload week with this number, if the rule marks it as one.
 const deloadWeekOf = (
@@ -83,6 +85,9 @@ export default function WorkoutPlanRecordingActionsComponent({
   const [isScreenOnRefused, setScreenOnRefused] = useState(false);
   // The workout whose 1-hour message is showing, until it is closed.
   const [hourAlertRecordingId, setHourAlertRecordingId] = useState<number | null>(null);
+  // The workout just stopped, while the dialog asks the member about it.
+  const [feedbackRecording, setFeedbackRecording] =
+    useState<WorkoutPlanRecordingDto | null>(null);
 
   const intervalRef = useRef<number | undefined>(undefined);
 
@@ -308,8 +313,16 @@ export default function WorkoutPlanRecordingActionsComponent({
     if (!recordingId) return;
 
     setBusy(true);
-    await apiService.stopWorkoutPlanRecording(recordingId);
+    const stopped = await apiService.stopWorkoutPlanRecording(recordingId);
     setBusy(false);
+
+    // The questions are for the member. An admin who stops the workout for them at the
+    // desk gets none, and the server would refuse their answers anyway.
+    if (
+      stopped &&
+      stopped.userId.toLowerCase() === TokenService.getUserId()?.toLowerCase()
+    )
+      setFeedbackRecording(stopped);
 
     // Also refreshed when Stop fails, which is usually because the other
     // device stopped it already.
@@ -317,7 +330,15 @@ export default function WorkoutPlanRecordingActionsComponent({
     if (onChanged) onChanged();
   };
 
-  if (!startContext) return <></>;
+  // Outside the bar, so it stays open whatever the bar shows after Stop.
+  const feedbackDialog = (
+    <WorkoutPlanFeedbackDialogComponent
+      recording={feedbackRecording}
+      onClose={() => setFeedbackRecording(null)}
+    />
+  );
+
+  if (!startContext) return feedbackDialog;
 
   const scenario = startContext.scenario;
   const isRunning = scenario === WorkoutPlanStartScenario.Running;
@@ -638,6 +659,8 @@ export default function WorkoutPlanRecordingActionsComponent({
         )}
         {renderDialogBody()}
       </Dialog>
+
+      {feedbackDialog}
     </>
   );
 }

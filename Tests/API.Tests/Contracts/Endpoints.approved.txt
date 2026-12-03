@@ -334,6 +334,9 @@ PUT api/Users/{id}
 POST api/WorkoutPlanRecordings
   takes body WorkoutPlanRecordingAddDto[] entityDtos
   gives ApiResponse<WorkoutPlanRecording[]>
+POST api/WorkoutPlanRecordings/Feedback/{id}
+  takes path number id, body WorkoutPlanFeedbackRequestDto request
+  gives ApiResponse<WorkoutPlanRecordingDto>
 POST api/WorkoutPlanRecordings/GetDataTable
   takes body DataTableDto<WorkoutPlanRecordingDto> dataTable
   gives ApiResponse<DataTableDto<WorkoutPlanRecordingDto>>

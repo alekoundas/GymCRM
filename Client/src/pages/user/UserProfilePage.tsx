@@ -16,7 +16,7 @@ import UserProfilePasswordChangeFormComponent from "./UserProfilePasswordChangeF
 import { useApiService } from "../../services/ApiService";
 import { LocalStorageService } from "../../services/LocalStorageService";
 import { useTranslator } from "../../services/TranslatorService";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { TabPanel, TabView } from "primereact/tabview";
 import SubscriptionMemberTabComponent from "../subscription/SubscriptionMemberTabComponent";
 import UserMedicalHistoryComponent from "./UserMedicalHistoryComponent";
@@ -35,11 +35,37 @@ const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024;
 // A profile picture is shown small, so this is plenty.
 const PROFILE_IMAGE_MAX_SIDE = 512;
 
+// The tabs in the order they are drawn below, by the name a link can open one with:
+// ?tab=medical-history after a workout's problem is added to the history.
+const PROFILE_TABS = [
+  "details",
+  "phone-numbers",
+  "subscriptions",
+  "medical-history",
+  "health-questions",
+  "attendances",
+  "next-trainings",
+];
+
+const tabIndexOf = (search: string): number =>
+  PROFILE_TABS.indexOf(new URLSearchParams(search).get("tab") ?? "");
+
 export default function UserProfilePage() {
   const { t } = useTranslator();
   const { showError } = useToast();
   const params = useParams();
+  const location = useLocation();
   const apiService = useApiService();
+
+  const [activeTab, setActiveTab] = useState<number>(() =>
+    Math.max(0, tabIndexOf(location.search)),
+  );
+
+  // A link to another tab while the page is already open, as from the menu.
+  useEffect(() => {
+    const index = tabIndexOf(location.search);
+    if (index >= 0) setActiveTab(index);
+  }, [location.search]);
 
   const {
     userDto,
@@ -270,7 +296,11 @@ export default function UserProfilePage() {
             </div>
           </div>
 
-          <TabView pt={{ panelContainer: { className: "p-2 md:p-4" } }}>
+          <TabView
+            activeIndex={activeTab}
+            onTabChange={(e) => setActiveTab(e.index)}
+            pt={{ panelContainer: { className: "p-2 md:p-4" } }}
+          >
             <TabPanel
               header={t("Details")}
               leftIcon="pi pi-user mr-2"
@@ -301,7 +331,10 @@ export default function UserProfilePage() {
               header={t("Medical History")}
               leftIcon="pi pi-heart mr-2"
             >
-              <UserMedicalHistoryComponent />
+              {/* Opened by a link, it shows the end, where a new entry goes. */}
+              <UserMedicalHistoryComponent
+                isEndShown={tabIndexOf(location.search) === PROFILE_TABS.indexOf("medical-history")}
+              />
             </TabPanel>
 
             <TabPanel

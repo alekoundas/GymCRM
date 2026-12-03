@@ -355,6 +355,23 @@ export const useApiService = () => {
     [buildUrl, apiRequest],
   );
 
+  // The answers in the dialog after Stop. A problem's text is added to the end of the
+  // member's medical history by the server, under the workout's day and plan.
+  const saveWorkoutPlanFeedback = useCallback(
+    async (
+      recordingId: number,
+      tiredness: number,
+      problem?: string,
+    ): Promise<WorkoutPlanRecordingDto | null> => {
+      const url = buildUrl("WorkoutPlanRecordings", `Feedback/${recordingId}`);
+      return apiRequest<
+        { tiredness: number; problem?: string },
+        WorkoutPlanRecordingDto
+      >(url, "POST", { tiredness, problem });
+    },
+    [buildUrl, apiRequest],
+  );
+
   const getDataAutoComplete = useCallback(
     async <TEntity,>(
       controller: string,
@@ -724,6 +741,7 @@ export const useApiService = () => {
     getWorkoutPlanStartContext,
     startWorkoutPlanRecording,
     stopWorkoutPlanRecording,
+    saveWorkoutPlanFeedback,
     getDataAutoComplete,
     getDataGrid,
     post,

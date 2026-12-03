@@ -4,7 +4,7 @@ The libraries and versions of StepinFlow's backend tests, on .NET 8 like the app
 code does today: a test that reads oddly may be pinning a bug, and its comment says so. The app was
 changed for some of what they found: the security holes and the bugs under "and fixed" below.
 
-4,118 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
+4,163 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
 folder Tests):
 
 ```powershell

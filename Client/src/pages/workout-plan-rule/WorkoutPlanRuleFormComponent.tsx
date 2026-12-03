@@ -9,7 +9,6 @@ import { FormMode } from "../../enum/FormMode";
 import { useTranslator } from "../../services/TranslatorService";
 import { useWorkoutPlanRuleStore } from "../../stores/WorkoutPlanRuleStore";
 import { WorkoutPlanRuleWeekDto } from "../../model/entities/workout-plan-rule/WorkoutPlanRuleWeekDto";
-import { DEFAULT_DELOAD_MESSAGE } from "../workout-plan-recording/WorkoutPlanDeloadComponent";
 
 const MAX_WEEKS = 15;
 const MAX_RECORDINGS = 5;
@@ -248,8 +247,6 @@ export default function WorkoutPlanRuleFormComponent({
               id={`rule-week-message-${week.weekNumber}`}
               rows={2}
               value={week.message ?? ""}
-              // Left empty, a deload week shows this line instead.
-              placeholder={week.isDeload ? t(DEFAULT_DELOAD_MESSAGE) : undefined}
               className="w-full"
               disabled={isReadOnly}
               onChange={(e) =>

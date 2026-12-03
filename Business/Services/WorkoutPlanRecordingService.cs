@@ -4,6 +4,8 @@ using Core.Models;
 using Core.Translations;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using System.Text;
 
 namespace Business.Services
 {
@@ -54,6 +56,8 @@ namespace Business.Services
                 WeekNumber = recording.WeekNumber,
                 WorkoutPlanId = recording.WorkoutPlanId,
                 WorkoutPlanTitle = recording.WorkoutPlanTitle,
+                Tiredness = recording.Tiredness,
+                HadProblem = recording.HadProblem,
                 UserId = recording.UserId.ToString(),
                 IsRunning = isRunning,
                 IsIncomplete = IsIncomplete(recording, nowUtc),
@@ -289,6 +293,80 @@ namespace Business.Services
             await context.SaveChangesAsync();
 
             return new WorkoutPlanRecordingResult { IsSucceed = true, Recording = recording };
+        }
+
+        public async Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, int tiredness, string? problem)
+        {
+            if (tiredness < WorkoutPlanFeedbackRequestDto.LeastTiredness || tiredness > WorkoutPlanFeedbackRequestDto.MostTiredness)
+                return Fail(TranslationKeys.Invalid_data_provided);
+
+            using ApiDbContext context = _dataService.GetDbContext();
+
+            WorkoutPlanRecording? recording = await context.WorkoutPlanRecordings
+                .FirstOrDefaultAsync(x => x.Id == recordingId);
+
+            if (recording == null)
+                return Fail(TranslationKeys.Requested_0_not_found, nameof(WorkoutPlanRecording));
+
+            // The member answers for themselves. An admin who stopped it for them gets no dialog.
+            if (recording.UserId != callerId)
+                return Fail(TranslationKeys.User_is_not_authorized_to_perform_this_action);
+
+            // Asked once the workout is stopped. One still running has not been, and one that
+            // lapsed never will be.
+            if (recording.CompletedOn == null)
+                return Fail(TranslationKeys.Invalid_data_provided);
+
+            // Once. A second answer, say a Save pressed again after a timeout, would add the
+            // problem to the medical history twice.
+            if (recording.Tiredness != null)
+                return Fail(TranslationKeys.The_answers_for_this_workout_are_already_saved);
+
+            string text = problem?.Trim() ?? string.Empty;
+
+            recording.Tiredness = tiredness;
+            recording.HadProblem = text.Length > 0;
+
+            if (text.Length > 0)
+            {
+                User? member = await context.Users.FirstOrDefaultAsync(x => x.Id == recording.UserId);
+                if (member != null)
+                    member.MedicalHistory = AddProblemToMedicalHistory(member.MedicalHistory, recording.StartedOn, recording.WorkoutPlanTitle, text);
+            }
+
+            await context.SaveChangesAsync();
+
+            return new WorkoutPlanRecordingResult { IsSucceed = true, Recording = recording };
+        }
+
+        // What the history editor holds when it was saved with nothing in it.
+        private const string EmptyEditor = "<p><br></p>";
+
+        // The medical history with the problem at its end, in the editor's own html: the day
+        // the workout started (the gym's day, not UTC's) and the plan, in bold, then the
+        // member's text a paragraph per line. Both are escaped, so neither can add markup.
+        public static string AddProblemToMedicalHistory(string? medicalHistory, DateTime startedOnUtc, string? planTitle, string problem)
+        {
+            string day = BookingRules.GymTime(startedOnUtc).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            string heading = string.IsNullOrWhiteSpace(planTitle) ? day : $"{day} · {planTitle.Trim()}";
+
+            StringBuilder entry = new StringBuilder();
+            entry.Append("<p><strong>").Append(EscapeHtml(heading)).Append("</strong></p>");
+
+            foreach (string line in problem.Trim().Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+                entry.Append(string.IsNullOrWhiteSpace(line) ? EmptyEditor : $"<p>{EscapeHtml(line.Trim())}</p>");
+
+            string history = medicalHistory ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(history) || history.Trim() == EmptyEditor)
+                history = string.Empty;
+
+            return history + entry;
+        }
+
+        // Only what could start or end a tag or an entity. Greek and the rest stay as they are.
+        private static string EscapeHtml(string text)
+        {
+            return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
 
         private static WorkoutPlanRecordingResult Fail(string errorKey, string argument = "")

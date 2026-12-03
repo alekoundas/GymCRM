@@ -94,6 +94,26 @@ namespace API.Controllers
             return new ApiResponse<WorkoutPlanRecordingDto>().SetSuccessResponse(_recordingService.ToDto(result.Recording, DateTime.UtcNow));
         }
 
+        // The member's answers in the dialog after Stop. Same permission as Stop, but their
+        // own workout only: the service refuses an admin answering for somebody else.
+        [HttpPost("Feedback/{id}")]
+        public async Task<ApiResponse<WorkoutPlanRecordingDto>> Feedback(int id, [FromBody] WorkoutPlanFeedbackRequestDto request)
+        {
+            if (!IsUserAuthorized("Add"))
+                return new ApiResponse<WorkoutPlanRecordingDto>().SetErrorResponse(_localizer[TranslationKeys.User_is_not_authorized_to_perform_this_action]);
+
+            Guid? callerId = GetCallerId();
+            if (callerId == null)
+                return new ApiResponse<WorkoutPlanRecordingDto>().SetErrorResponse(_localizer[TranslationKeys.User_is_not_loged_in]);
+
+            WorkoutPlanRecordingResult result = await _recordingService.SaveFeedbackAsync(id, callerId.Value, request.Tiredness, request.Problem);
+
+            if (!result.IsSucceed || result.Recording == null)
+                return new ApiResponse<WorkoutPlanRecordingDto>().SetErrorResponse(_localizer[result.ErrorKey, result.ErrorArgument]);
+
+            return new ApiResponse<WorkoutPlanRecordingDto>().SetSuccessResponse(_recordingService.ToDto(result.Recording, DateTime.UtcNow), _localizer[TranslationKeys.Answers_saved]);
+        }
+
         // GET: api/WorkoutPlanRecordings/5 - the member's own, or anyone's for a recordings admin.
         public override async Task<ActionResult<ApiResponse<WorkoutPlanRecordingDto>>> Get(string? id)
         {

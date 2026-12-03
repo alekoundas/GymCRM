@@ -429,6 +429,10 @@ WorkoutPlanDto
   workoutPlanRuleId: number?
   workoutPlanRuleName: text
 
+WorkoutPlanFeedbackRequestDto
+  problem: text
+  tiredness: number
+
 WorkoutPlanOwnerDto
   firstName: text
   id: text
@@ -447,10 +451,12 @@ WorkoutPlanRecordingDto
   createdOn: date
   durationSeconds: number?
   elapsedSeconds: number?
+  hadProblem: yes or no?
   id: number?
   isIncomplete: yes or no
   isRunning: yes or no
   startedOn: date
+  tiredness: number?
   user: UserDto
   userId: text
   weekNumber: number

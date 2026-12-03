@@ -5,6 +5,7 @@ import { Tag } from "primereact/tag";
 import { FormMode } from "../../enum/FormMode";
 import DataTableComponent from "../../components/core/datatable/DataTableComponent";
 import DataTableFilterDateComponent from "../../components/core/datatable/DataTableFilterDateComponent";
+import DataTableFilterEnumComponent from "../../components/core/datatable/DataTableFilterEnumComponent";
 import DataTableFilterIdComponent from "../../components/core/datatable/DataTableFilterIdComponent";
 import { DataTableFilterDisplayEnum } from "../../enum/DataTableFilterDisplayEnum";
 import { DataTableDto } from "../../model/datatable/DataTableDto";
@@ -18,6 +19,7 @@ import { useTranslator } from "../../services/TranslatorService";
 import { TokenService } from "../../services/TokenService";
 import { WorkoutPlanRecordingDto } from "../../model/entities/workout-plan-recording/WorkoutPlanRecordingDto";
 import { formatUserName } from "../../services/UserNameService";
+import { tirednessBandOf } from "../../services/TirednessService";
 
 const CONTROLLER = "WorkoutPlanRecordings";
 
@@ -84,6 +86,8 @@ export default function WorkoutPlanRecordingGridComponent({
     const filters = [
       { fieldName: "startedOn", filterType: "between" as const },
       { fieldName: "weekNumber", filterType: "equals" as const },
+      // So the admin finds the workouts with a problem without opening every history.
+      { fieldName: "hadProblem", filterType: "equals" as const },
     ];
 
     // A column is only filterable if it is declared here: the datatable builds its
@@ -134,6 +138,12 @@ export default function WorkoutPlanRecordingGridComponent({
       result.push(ButtonTypeEnum.DELETE);
     return result;
   };
+
+  // The server reads these as yes and no.
+  const problemFilterValues = [
+    { label: t("Yes"), value: "true" },
+    { label: t("No"), value: "false" },
+  ];
 
   const statusBody = (rowData: WorkoutPlanRecordingDto) => {
     if (rowData.isRunning)
@@ -260,6 +270,52 @@ export default function WorkoutPlanRecordingGridComponent({
       filterPlaceholder: "",
       style: { width: "12%" },
       body: statusBody,
+    },
+    // The member's answers after Stop. Blank when they skipped the questions, when an
+    // admin stopped the workout, and when it was left open.
+    {
+      field: "tiredness",
+      header: t("Tiredness"),
+      sortable: true,
+      filter: false,
+      filterPlaceholder: "",
+      style: { width: "12%" },
+      body: (rowData: WorkoutPlanRecordingDto) =>
+        rowData.tiredness ? (
+          <Tag
+            className="white-space-nowrap"
+            severity={tirednessBandOf(rowData.tiredness).severity}
+            value={`${rowData.tiredness} · ${t(tirednessBandOf(rowData.tiredness).label)}`}
+          />
+        ) : (
+          <span className="text-color-secondary">—</span>
+        ),
+    },
+    {
+      field: "hadProblem",
+      header: t("Problem"),
+      sortable: true,
+      filter: true,
+      filterPlaceholder: t("Search"),
+      filterTemplate: (options: ColumnFilterElementTemplateOptions) => (
+        <DataTableFilterEnumComponent
+          options={options}
+          values={problemFilterValues}
+        />
+      ),
+      style: { width: "10%" },
+      body: (rowData: WorkoutPlanRecordingDto) =>
+        rowData.hadProblem === true ? (
+          <Tag
+            severity="warning"
+            icon="pi pi-exclamation-triangle"
+            value={t("Yes")}
+          />
+        ) : rowData.hadProblem === false ? (
+          <span>{t("No")}</span>
+        ) : (
+          <span className="text-color-secondary">—</span>
+        ),
     },
   ];
 
