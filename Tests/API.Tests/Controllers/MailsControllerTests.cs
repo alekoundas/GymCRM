@@ -39,7 +39,23 @@ namespace API.Tests.Controllers
             result.ShouldSucceed(English.Of(TranslationKeys._0_emails_queued, "2"));
             result.Data.ShouldBeTrue();
             Emails.Lines.ShouldBe(["queue maria@gym.test, nikos@gym.test: Hello"]);
-            Emails.Bodies.ShouldBe(["<p>Body</p>"]);
+            Emails.Bodies.ShouldHaveSingleItem().ShouldContain("<p>Body</p>");
+        }
+
+        // The gym's name at the top, like every other mail, and otherwise as it was written: it
+        // brings its own greeting and its own name at the end.
+        [Fact]
+        public async Task A_mail_goes_in_the_gyms_frame_and_otherwise_as_it_was_written()
+        {
+            await SendAsync(_admin, _maria.Id.ToString());
+
+            string body = Emails.Bodies.Single();
+            body.ShouldStartWith("<!DOCTYPE html>");
+            body.ShouldContain(">Gym</td>");
+            body.ShouldContain("<title>Hello</title>");
+            body.ShouldContain("\n<p>Body</p>\n");
+            body.ShouldNotContain(Greek.Of(TranslationKeys.Email_greeting));
+            body.ShouldNotContain(Greek.Of(TranslationKeys.Email_sign_off));
         }
 
         [Fact]

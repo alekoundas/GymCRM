@@ -21,6 +21,7 @@ namespace API.Controllers
         private readonly IDataService _dataService;
         private readonly IMapper _mapper;
         private readonly IEmailService _emailService;
+        private readonly IEmailWriter _emailWriter;
         private readonly IStringLocalizer _localizer;
         private readonly ISubscriptionService _subscriptionService;
         //private readonly ILogger<TrainGroupDateController> _logger;
@@ -33,11 +34,13 @@ namespace API.Controllers
             IMapper mapper,
             IStringLocalizer localizer,
             IEmailService emailService,
+            IEmailWriter emailWriter,
             ISubscriptionService subscriptionService) : base(dataService, mapper, localizer)
         {
             _dataService = dataService;
             _mapper = mapper;
             _emailService = emailService;
+            _emailWriter = emailWriter;
             _localizer = localizer;
             _subscriptionService = subscriptionService;
         }
@@ -186,54 +189,11 @@ namespace API.Controllers
                 string trainGroupTitle = trainGroups
                     .FirstOrDefault(x => x.Id == batch.Key.TrainGroupId)?.Title ?? string.Empty;
 
-                await _emailService.QueueEmailAsync(
-                    batchUsers,
-                    _localizer[TranslationKeys.Only_one_subscription_left],
-                    GetAttendanceEmailBody(trainGroupTitle, batch.Key.AttendanceDate)
-                );
+                EmailMessage message = _emailWriter.LastSubscriptionLeft(trainGroupTitle, batch.Key.AttendanceDate, LastLessonWarningBalance);
+
+                await _emailService.QueueEmailAsync(batchUsers, message.Subject, message.Body);
             }
         }
-
-        private string GetAttendanceEmailBody(string trainGroupTitle, DateTime attendanceDate)
-        {
-            string emailBody = @"
-                <html>
-                <head>
-                    <style>
-                        body { font-family: Arial, sans-serif; color: #333; line-height: 1.6; }
-                        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                        h2 { color: #2c3e50; }
-                        .section { margin-bottom: 20px; }
-                        ul { list-style-type: none; padding: 0; }
-                        li { padding: 5px 0; }
-                    </style>
-                </head>
-                <body>
-                    <div class='container'>
-                        <h2>" + _localizer[TranslationKeys.Only_one_subscription_left] + "</h2>";
-
-            emailBody += "<div class='section'>";
-            emailBody += "<p>" + _localizer[TranslationKeys.Your_attendance_was_recorded] + "</p>";
-            emailBody += "<ul>";
-            emailBody += "<li><strong>" + _localizer[TranslationKeys.Train_group] + ":</strong> " + trainGroupTitle + "</li>";
-            emailBody += "<li><strong>" + _localizer[TranslationKeys.Attendance_date] + ":</strong> " + attendanceDate.ToString("dd/MM/yyyy") + "</li>";
-            emailBody += "<li><strong>" + _localizer[TranslationKeys.Remaining_subscriptions] + ":</strong> " + LastLessonWarningBalance + "</li>";
-            emailBody += "</ul>";
-            emailBody += "</div>";
-
-            emailBody += "<div class='section'>";
-            emailBody += "<p>" + _localizer[TranslationKeys.This_was_your_last_remaining_subscription] + "</p>";
-            emailBody += "<p>" + _localizer[TranslationKeys.Talk_to_your_trainer_or_send_a_new_request_from_your_profile] + "</p>";
-            emailBody += "</div>";
-
-            emailBody += @"
-                    </div>
-                </body>
-                </html>";
-
-            return emailBody;
-        }
-
 
         protected override void DataTableQueryUpdate(IGenericRepository<TrainGroupΑttendance> query, DataTableDto<TrainGroupΑttendanceDto> dataTable)
         {

@@ -32,6 +32,7 @@ namespace API.Controllers
         private readonly RoleManager<Role> _roleManager;
         private readonly UserManager<User> _userManager;
         private readonly IEmailService _emailService;
+        private readonly IEmailWriter _emailWriter;
         private readonly TokenSettings _tokenSettings;
         private readonly IStringLocalizer _localizer;
         private readonly IConfiguration _configuration;
@@ -46,6 +47,7 @@ namespace API.Controllers
             UserManager<User> userManager,
             RoleManager<Role> roleManager,
             IEmailService emailService,
+            IEmailWriter emailWriter,
             TokenSettings tokenSettings,
             IConfiguration configuration,
             IHttpClientFactory clientFactory,
@@ -59,6 +61,7 @@ namespace API.Controllers
             _roleManager = roleManager;
             _mapper = mapper;
             _emailService = emailService;
+            _emailWriter = emailWriter;
             _tokenSettings = tokenSettings;
             _configuration = configuration;
             _localizer = localizer;
@@ -94,18 +97,15 @@ namespace API.Controllers
             string baseUrl = _tokenSettings.Issuer; // Adjust base URL based on environment (e.g., prod: https://alexps.gr, dev: http://localhost:5173)
             string resetLink = $"{baseUrl}/users/reset-password?email={encodedEmail}&token={encodedToken}";
 
-            string EmailBody(string link) => $@"<h2>Password Reset Request</h2>
-                              <p>Please click the link below to reset your password:</p>
-                              <p>{link}</p>
-                              <p>This link expires in 24 hours.</p>";
-
             // The Emails page keeps the mail without its link: staff read that page, and the
             // link chooses a new password for whoever holds it.
+            EmailMessage message = _emailWriter.PasswordReset(resetLink);
+
             await _emailService.SendEmailAsync(
                 dto.Email,
-                "Reset Your Password",
-                EmailBody($@"<a href=""{resetLink}"">Reset Password</a>"),
-                storedBody: EmailBody("(The link is in the email only.)")
+                message.Subject,
+                message.Body,
+                storedBody: message.StoredBody
             );
 
             return new ApiResponse<bool>().SetSuccessResponse(_localizer[TranslationKeys.Password_reset_email_sent]);

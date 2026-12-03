@@ -180,6 +180,7 @@ builder.Services.AddSingleton(appSettings); // appsettings.json
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.AddScoped<IEmailService, GmailEmailService>();
+builder.Services.AddScoped<IEmailWriter, EmailWriter>();
 builder.Services.AddScoped<IMailQueueService, MailQueueService>();
 builder.Services.AddHostedService<MailQueueBackgroundService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();

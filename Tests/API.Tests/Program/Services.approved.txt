@@ -7,6 +7,7 @@ RefreshTokenProvider -> RefreshTokenProvider, Transient
 IGenericRepository<TEntity> -> GenericRepository<TEntity>, Scoped
 ICalendarService -> CalendarService, Scoped
 IEmailService -> GmailEmailService, Scoped
+IEmailWriter -> EmailWriter, Scoped
 IMailQueueService -> MailQueueService, Scoped
 IDataService -> DataService, Scoped
 IRefreshTokenService -> RefreshTokenService, Scoped

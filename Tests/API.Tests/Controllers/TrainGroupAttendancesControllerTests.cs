@@ -292,7 +292,7 @@ namespace API.Tests.Controllers
             await AddAsync(Trainer, Row(_maria));
 
             if (isMailed)
-                Emails.Lines.ShouldBe([$"queue maria@gym.test: {English.Of(TranslationKeys.Only_one_subscription_left)}"]);
+                Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Only_one_subscription_left)}"]);
             else
                 Emails.Lines.ShouldBeEmpty();
         }
@@ -307,22 +307,24 @@ namespace API.Tests.Controllers
             ApprovedFile.ShouldMatch(Emails.Bodies.Single(), "LastLessonMail");
         }
 
-        // Whoever takes the attendance, not the member who reads it.
+        // The member reads it, not the trainer whose screen was in German. It used to come in the
+        // trainer's language, with the date written the trainer's way.
         [Theory]
-        [InlineData("en", "05/03/2031")]
-        [InlineData("el", "05/03/2031")]
-        [InlineData("de", "05.03.2031")]
-        [InlineData("nl", "05-03-2031")]
-        public async Task The_mail_is_in_the_language_of_the_one_who_sends_it(string language, string date)
+        [InlineData("en")]
+        [InlineData("el")]
+        [InlineData("de")]
+        [InlineData("nl")]
+        public async Task The_mail_is_in_greek_whoever_sends_it(string language)
         {
             Seed.Subscription(_maria, 2);
 
             await PostAsync<List<TrainGroupΑttendance>>(Trainer, Url, new[] { Row(_maria) }, language);
 
-            string subject = Language.Text(language, TranslationKeys.Only_one_subscription_left);
+            string subject = Greek.Of(TranslationKeys.Only_one_subscription_left);
             Emails.Lines.ShouldBe([$"queue maria@gym.test: {subject}"]);
-            Emails.Bodies.Single().ShouldContain($"<h2>{subject}</h2>");
-            Emails.Bodies.Single().ShouldContain($"<strong>{Language.Text(language, TranslationKeys.Attendance_date)}:</strong> {date}</li>");
+            Emails.Bodies.Single().ShouldContain($"{subject}</h1>");
+            Emails.Bodies.Single().ShouldContain($">{Greek.Of(TranslationKeys.Attendance_date)}</td>");
+            Emails.Bodies.Single().ShouldContain(">Τετάρτη 5 Μαρτίου 2031</td>");
         }
 
         // Everyone from one group on one date reads the same mail.
@@ -338,7 +340,7 @@ namespace API.Tests.Controllers
 
             await AddAsync(Trainer, Row(_maria), Row(petros), Row(_nikos), Row(eleni, group: yoga), Row(petros, group: yoga));
 
-            string subject = English.Of(TranslationKeys.Only_one_subscription_left);
+            string subject = Greek.Of(TranslationKeys.Only_one_subscription_left);
             Emails.Lines.ShouldBe([$"queue maria@gym.test, nikos@gym.test: {subject}", $"queue eleni@gym.test: {subject}"]);
             Emails.Bodies[0].ShouldContain("Pilates");
             Emails.Bodies[1].ShouldContain("Yoga");
@@ -366,8 +368,8 @@ namespace API.Tests.Controllers
             await AddAsync(Trainer, Row(_maria), Row(_maria, Day.AddDays(7)));
 
             Emails.Lines.Count.ShouldBe(2);
-            Emails.Bodies[0].ShouldContain("05/03/2031");
-            Emails.Bodies[1].ShouldContain("12/03/2031");
+            Emails.Bodies[0].ShouldContain("Τετάρτη 5 Μαρτίου 2031");
+            Emails.Bodies[1].ShouldContain("Τετάρτη 12 Μαρτίου 2031");
         }
 
         [Fact]
@@ -380,7 +382,8 @@ namespace API.Tests.Controllers
             Emails.Lines.Single().ShouldStartWith("queue maria@gym.test, maria@gym.test:");
         }
 
-        // What was written by hand is not looked at.
+        // What was written by hand is not looked at, and there is no group to name: the row is left
+        // out rather than left empty.
         [Fact]
         public async Task The_mail_for_one_written_by_hand_does_not_say_where_they_were()
         {
@@ -390,7 +393,8 @@ namespace API.Tests.Controllers
 
             string body = Emails.Bodies.Single();
             body.ShouldNotContain("Outside");
-            body.ShouldContain($"<li><strong>{English.Of(TranslationKeys.Train_group)}:</strong> </li>");
+            body.ShouldNotContain($">{Greek.Of(TranslationKeys.Session)}</td>", Case.Sensitive);
+            body.ShouldContain($">{Greek.Of(TranslationKeys.Attendance_date)}</td>");
         }
 
         // A request is not a lesson.

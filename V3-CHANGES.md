@@ -14,7 +14,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 5b | Sound at 1 hour, keep screen on | 20 | [x] |
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [x] |
 | 4 | Admin statistics | 40 | [ ] |
-| 12 | Email fixes and a review of every app email | free | [ ] |
+| 12 | Email fixes and a review of every app email | free | [x] |
 | 13 | Modern train-group dialog on the admin calendar | free | [ ] |
 | 14 | Category column in the admin train-groups list | free | [x] |
 | 15 | Client package security update | free | [x] |
@@ -321,6 +321,77 @@ On the existing admin charts page (`pages/administrator/ChartsComponent.tsx`):
 - Sections that have nothing in them are left out.
 
 **Language: always Greek (decided).** Today emails are written in the language of whoever triggered them (the trainer's or admin's browser language, sent with each request). Every app email will be built in Greek regardless of that, so no migration. The email texts still live in the translation files; only the Greek ones are used for email.
+
+**Done.** No migration. The words of every email are now in one place, `Business/Services/Email/EmailWriter.cs`, and its look in one layout, `EmailLayout.cs`. The controllers and the booking email only say which email to send.
+
+*Always Greek.* Every email is written in Greek, whoever sent it and whatever language their screen was in. The answer on the sender's own screen stays in their language. The texts are still in the translation files, so the wording can be corrected without a code change.
+
+*The layout.* Every email has the same parts:
+- the gym's name at the top (the Gmail sender name),
+- a white card with a heading and «Γεια σου,» with no member name,
+- numbers as label and value rows, and the trainer's comment in a box of its own,
+- one button to the right page,
+- «Φιλικά,» and the gym's name.
+
+It is built with tables and inline styles, so Gmail, Apple Mail and Outlook show it the same way, and it narrows on phones. Everything put in is HTML-escaped: group titles, comments, subjects. The informal «εσύ» is used throughout, as in the rest of the app.
+
+*One subscription left (the owner's bug).* The heading «Σου απομένει μία συνδρομή», then the session, the date in Greek («Τετάρτη 5 Μαρτίου 2031» instead of 05/03/2031), «Υπόλοιπο συνδρομών 1», and how to renew before the last one: talk to the trainer or send a request from the profile. The «Αίτημα για συνδρομές» button opens the profile on the Subscriptions tab. The closing line "This was your last remaining subscription" is gone. A session written in by hand has no group, so its row is left out rather than left empty.
+
+*Subscriptions.* Five emails, each with its own heading:
+- renewed: added, and the balance;
+- request approved: asked for, added (the two can differ), and the balance;
+- request not approved: asked for, the balance, and what to do next;
+- request cancelled;
+- a correction: removed, and the balance.
+
+One logic fix: deleting a request that was still waiting used to send "a correction to your subscriptions", although nothing the member held had changed. It now says the request was cancelled. What is owed still reads as «Συνδρομές που λείπουν», never as a minus. The button is «Δες τις συνδρομές σου».
+
+*Bookings.*
+- Only what changed is listed, and a section with nothing in it is left out. The sections, in this order:
+  - «Νέα κράτηση» / «Νέες κρατήσεις»;
+  - «Κράτηση που σταματά» / «Κρατήσεις που σταματούν»: a booking stopped from a later date, with from when and that the sessions before it stay booked;
+  - «Ακυρωμένη κράτηση» / «Ακυρωμένες κρατήσεις».
+- Every booking names its group, its day in Greek and its hours, for example «Κάθε Τετάρτη · 18:00–19:00 · από τις 9 Δεκεμβρίου 2026» or «Παρασκευή 7 Μαρτίου 2031 · 07:30–08:15». The old email listed bare dates and English weekday names.
+- Under a new recurring booking:
+  - the dates it has no place on because the group was full, and how to rejoin;
+  - the one-offs it took in («Η μεμονωμένη κράτησή σου στις … περιλαμβάνεται πλέον σε αυτήν»). These used to be listed as cancelled.
+- The subject:
+  - «Επιβεβαίωση κράτησης» when anything was booked;
+  - otherwise «Ακύρωση κράτησης» when anything was cancelled;
+  - otherwise «Αλλαγή κράτησης»: only a booking stopped from a later date, which is not a cancellation, because its earlier sessions stay.
+- A change that changes nothing sends no email. It used to send "No bookings were added / No bookings were removed".
+- The calendar files are explained only for the kinds that are attached, and each line says what its files do: the «add» files add the session or update it (a stopped booking comes back with its end), and the «cancel» files take off what no longer applies (also the old entry of a one-off a new booking took in).
+- The «Οι κρατήσεις μου» button opens the booking page on the member's own list. This is new: the booking page reads `?tab=my-bookings`.
+
+*Password reset.* In Greek; it was hard-coded English. It has:
+- what was asked for;
+- an «Ορισμός νέου κωδικού» button;
+- that the link works for 24 hours;
+- the address written out, for mail programs that hide buttons;
+- "if you did not ask for this, ignore it".
+
+The copy kept on the Emails page still has no link.
+
+*The owner's own emails.* The gym's name on top and the same card. The text is left exactly as written, with no greeting or sign-off added, because the owner writes their own.
+
+Translation files: 15 old texts removed, 7 reworded and 37 new, in all 21 files. Greek and English have real text; the other languages show English, as they do for the other newer texts. 4,258 tests in all (4,163 before). Each part of the change was switched off in turn (37 changes, then 24 more for the booking email after the browser check), and a test caught every one.
+
+*Checked in a browser* on a test copy with an empty database and made-up members and groups. Every kind of email was produced through the app (14 emails), each sent from a screen set to German:
+- all 14 came out in Greek;
+- the numbers, dates and hours agree with what was done and with the booking page;
+- the «Οι κρατήσεις μου» button's address opens the booking page on the member's own list.
+
+The check found three faults in the booking email, fixed before finishing:
+- a booking stopped from a later date was titled «Ακυρωμένη κράτηση», under the subject «Ακύρωση κράτησης», although its earlier sessions stay;
+- the line for the «cancel» files spoke of cancelled sessions, also when the file only removes the old entry of a one-off a new booking took in;
+- the line for the «add» files did not say that a file can also update a session already in the calendar.
+
+Noted, not changed (each could be a new item):
+- The plain-text part of every email is still its HTML, so a mail program that shows only text shows the tags.
+- The cancellation entry in the calendar file is still titled "Cancelled: …" in English.
+- Deleting a subscription with the grid's plain Delete sends no email; only "Remove" with "notify" does.
+- The grant form allows 1 and up, but a hand-made request with a negative amount is accepted and would send "renewed".
+- A link from an email opens the sign-in page when signed out, and after signing in the app does not return to the page the link was for.
 
 ## 13. Modern train-group dialog on the admin calendar (free)
 

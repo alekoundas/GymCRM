@@ -11,6 +11,7 @@ using Core.Translations;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.RegularExpressions;
 using Tests.Shared;
 
 namespace API.Tests.Controllers
@@ -176,17 +177,27 @@ namespace API.Tests.Controllers
 
             await GrantAsync(Admin, _maria.Id, 10, "See <b>you</b> & yours", notifyUser: true);
 
-            Emails.Lines.ShouldBe([$"queue maria@gym.test: {English.Of(TranslationKeys.Subscription_Renewed)}"]);
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Subscription_Renewed)}"]);
             ApprovedFile.ShouldMatch(Emails.Bodies.Single(), "SubscriptionGranted");
         }
 
-        [Fact]
-        public async Task The_mail_is_in_the_language_of_the_admin()
+        // The member reads it, not the administrator whose screen was in German.
+        [Theory]
+        [InlineData("en")]
+        [InlineData("el")]
+        [InlineData("de")]
+        public async Task The_mail_is_in_greek_whatever_the_language_of_the_admin(string language)
         {
-            await GrantAsync(Admin, _maria.Id, 10, notifyUser: true, language: "el");
+            await GrantAsync(Admin, _maria.Id, 10, notifyUser: true, language: language);
 
-            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Language.Text("el", TranslationKeys.Subscription_Renewed)}"]);
-            Emails.Bodies.Single().ShouldContain(Language.Text("el", TranslationKeys.Subscriptions_were_added_to_your_account));
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Subscription_Renewed)}"]);
+            Emails.Bodies.Single().ShouldContain(Greek.Of(TranslationKeys.Subscriptions_were_added_to_your_account));
+        }
+
+        // A label and its number side by side, as the mail shows them.
+        private static void ShouldShow(string body, string label, string number)
+        {
+            body.ShouldMatch($">{Regex.Escape(label)}</td>\\s*<td[^>]*>{Regex.Escape(number)}</td>");
         }
 
         // A minus is never shown: what is owed reads as lessons missing.
@@ -201,7 +212,7 @@ namespace API.Tests.Controllers
 
             await GrantAsync(Admin, _maria.Id, amount, notifyUser: true);
 
-            Emails.Bodies.Single().ShouldContain($"<li><strong>{English.Of(label)}:</strong> {number}</li>");
+            ShouldShow(Emails.Bodies.Single(), Greek.Of(label), number);
         }
 
         [Theory]
@@ -211,7 +222,7 @@ namespace API.Tests.Controllers
         {
             await GrantAsync(Admin, _maria.Id, 5, comment, notifyUser: true);
 
-            Emails.Bodies.Single().ShouldNotContain(English.Of(TranslationKeys.Note_from_your_trainer));
+            Emails.Bodies.Single().ShouldNotContain(Greek.Of(TranslationKeys.Note_from_your_trainer));
         }
 
         [Theory]
@@ -459,7 +470,7 @@ namespace API.Tests.Controllers
         {
             await DecideAsync(Admin, Pending().Id, true, 8, "Enjoy <3", notifyUser: true);
 
-            Emails.Lines.ShouldBe([$"queue maria@gym.test: {English.Of(TranslationKeys.Subscription_Renewed)}"]);
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Your_subscription_request_was_approved)}"]);
             ApprovedFile.ShouldMatch(Emails.Bodies.Single(), "SubscriptionApproved");
         }
 
@@ -470,7 +481,7 @@ namespace API.Tests.Controllers
 
             await DecideAsync(Admin, Pending().Id, false, 0, "Not now", notifyUser: true);
 
-            Emails.Lines.ShouldBe([$"queue maria@gym.test: {English.Of(TranslationKeys.Subscription_Request_Answered)}"]);
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Subscription_Request_Answered)}"]);
             ApprovedFile.ShouldMatch(Emails.Bodies.Single(), "SubscriptionRejected");
         }
 
@@ -482,8 +493,8 @@ namespace API.Tests.Controllers
 
             await DecideAsync(Admin, pending.Id, true, 8, notifyUser: true);
 
-            Emails.Bodies.Single().ShouldNotContain(English.Of(TranslationKeys.Subscriptions_requested));
-            Emails.Bodies.Single().ShouldContain($"<strong>{English.Of(TranslationKeys.Subscriptions_added)}:</strong> 8</li>");
+            Emails.Bodies.Single().ShouldNotContain(Greek.Of(TranslationKeys.Subscriptions_requested));
+            ShouldShow(Emails.Bodies.Single(), Greek.Of(TranslationKeys.Subscriptions_added), "8");
         }
 
         [Fact]
@@ -550,8 +561,27 @@ namespace API.Tests.Controllers
 
             await RemoveAsync(Admin, subscription.Id, notifyUser: true);
 
-            Emails.Lines.ShouldBe([$"queue maria@gym.test: {English.Of(TranslationKeys.Subscription_Adjusted)}"]);
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Subscription_Adjusted)}"]);
             ApprovedFile.ShouldMatch(Emails.Bodies.Single(), "SubscriptionRemoved");
+        }
+
+        // A request still waiting moved nothing the member holds, so taking it back is no
+        // correction to their subscriptions. It used to say it was.
+        [Fact]
+        public async Task A_request_taken_back_while_it_waited_is_told_as_cancelled()
+        {
+            Seed.Subscription(_maria, 3);
+            Subscription pending = Pending(10);
+
+            await RemoveAsync(Admin, pending.Id, notifyUser: true);
+
+            Emails.Lines.ShouldBe([$"queue maria@gym.test: {Greek.Of(TranslationKeys.Subscription_Request_Answered)}"]);
+            string body = Emails.Bodies.Single();
+            body.ShouldContain(Greek.Of(TranslationKeys.Your_subscription_request_was_cancelled));
+            body.ShouldNotContain(Greek.Of(TranslationKeys.Subscriptions_were_removed_from_your_account));
+            body.ShouldNotContain($">{Greek.Of(TranslationKeys.Subscriptions_removed)}</td>");
+            ShouldShow(body, Greek.Of(TranslationKeys.Subscriptions_requested), "10");
+            ShouldShow(body, Greek.Of(TranslationKeys.Remaining_subscriptions), "3");
         }
 
         // Nothing was counted, so there is no number worth giving. Nor for a correction, which is less
@@ -566,8 +596,8 @@ namespace API.Tests.Controllers
 
             await RemoveAsync(Admin, subscription.Id, notifyUser: true);
 
-            Emails.Bodies.Single().Contains(English.Of(TranslationKeys.Subscriptions_removed) + ":").ShouldBe(isGiven);
-            Emails.Bodies.Single().ShouldContain($"<strong>{English.Of(TranslationKeys.Remaining_subscriptions)}:</strong> 0</li>");
+            Emails.Bodies.Single().Contains($">{Greek.Of(TranslationKeys.Subscriptions_removed)}</td>").ShouldBe(isGiven);
+            ShouldShow(Emails.Bodies.Single(), Greek.Of(TranslationKeys.Remaining_subscriptions), "0");
         }
 
 

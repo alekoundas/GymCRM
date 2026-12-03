@@ -5,6 +5,7 @@ using Business.Services.Email;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models;
+using Core.System;
 using Google.Apis.Gmail.v1;
 using Microsoft.Extensions.Configuration;
 using MimeKit;
@@ -44,8 +45,9 @@ namespace Business.Tests.Services.Email
         private GmailEmailService OwnClient()
         {
             IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
+            EmailWriter writer = new EmailWriter(new FakeLocalizer(), configuration, new TokenSettings { Issuer = "https://gym.test" });
 
-            return new GmailEmailService(DataServices.On(_database), configuration, new FakeLocalizer(), _calendar, _log);
+            return new GmailEmailService(DataServices.On(_database), configuration, writer, _calendar, _log);
         }
 
         private GmailEmailService Service()
@@ -459,49 +461,38 @@ namespace Business.Tests.Services.Email
         // About a booking
         // ================================================================
 
-        private static readonly DateTime Selected = new DateTime(2031, 3, 5);
-
-        private static TrainGroupParticipant Booking(TrainGroupDate date, DateTime? selectedDate = null)
+        // What the mail says is the writer's (EmailWriterTests). Here: that it is queued for
+        // the member with its calendar files, and that a change of nothing is no mail.
+        private static TrainGroupParticipant Booking()
         {
-            return new TrainGroupParticipant { TrainGroupDate = date, SelectedDate = selectedDate };
+            return new TrainGroupParticipant
+            {
+                TrainGroup = new TrainGroup
+                {
+                    Title = "Pilates",
+                    StartOn = new DateTime(2030, 1, 1, 18, 0, 0, DateTimeKind.Utc),
+                    Duration = new DateTime(2030, 1, 1, 1, 0, 0, DateTimeKind.Utc)
+                },
+                TrainGroupDate = new TrainGroupDate { TrainGroupDateType = TrainGroupDateTypeEnum.DAY_OF_WEEK, RecurrenceDayOfWeek = DayOfWeek.Monday }
+            };
         }
 
-        private static TrainGroupDate Weekly()
-        {
-            return new TrainGroupDate { RecurrenceDayOfWeek = DayOfWeek.Monday };
-        }
-
-        private static TrainGroupDate Monthly()
-        {
-            return new TrainGroupDate { RecurrenceDayOfMonth = 20 };
-        }
-
-        private static TrainGroupDate FixedDay()
-        {
-            return new TrainGroupDate { FixedDay = new DateTime(2031, 12, 24) };
-        }
-
-        private async Task<Mail> SendAsync(List<TrainGroupParticipant> added, List<TrainGroupParticipant> removed)
+        private async Task<List<Mail>> SendAsync(List<TrainGroupParticipant> added, List<TrainGroupParticipant> removed)
         {
             User member = _seed.User(x => { x.Id = new Guid("11111111-2222-3333-4444-555555555555"); x.Email = "maria@gym.test"; });
 
             await Service().SendBookingEmailAsync(member, added, removed);
 
-            return _database.Read(db => db.Mails.Single());
-        }
-
-        // The dates a mail lists under one of its two headings.
-        private static List<string> Listed(string body, string kind)
-        {
-            return body.Split($"<li class='{kind}'>").Skip(1).Select(x => x[..x.IndexOf("</li>", StringComparison.Ordinal)]).ToList();
+            return _database.Read(db => db.Mails.ToList());
         }
 
         [Fact]
         public async Task A_booking_mail_is_queued_for_the_member_and_nothing_is_sent_yet()
         {
-            Mail mail = await SendAsync([Booking(Weekly())], []);
+            Mail mail = (await SendAsync([Booking()], [])).ShouldHaveSingleItem();
 
             mail.Subject.ShouldBe("[Booking_Confirmation]");
+            mail.Body.ShouldContain("Pilates");
             mail.Status.ShouldBe(MailStatusEnum.PENDING);
             mail.UserId.ShouldBe(new Guid("11111111-2222-3333-4444-555555555555"));
             mail.Attachments.ShouldBe("");
@@ -509,15 +500,14 @@ namespace Business.Tests.Services.Email
         }
 
         [Fact]
-        public async Task What_was_booked_and_what_was_given_up_are_listed()
+        public async Task The_calendar_files_go_with_the_mail()
         {
             _calendar.AddFiles = 2;
             _calendar.EndFiles = 1;
             _calendar.CancelFiles = 1;
 
-            Mail mail = await SendAsync([Booking(Weekly()), Booking(Weekly(), Selected)], [Booking(FixedDay())]);
+            Mail mail = (await SendAsync([Booking(), Booking()], [Booking()])).ShouldHaveSingleItem();
 
-            ApprovedFile.ShouldMatch(mail.Body, "BookingMail");
             mail.Attachments.ShouldBe(
                 """[{"FileName":"add-1.ics","Content":"content of add 1"},{"FileName":"add-2.ics","Content":"content of add 2"},{"FileName":"add-end-1.ics","Content":"content of end 1"},{"FileName":"cancel-1.ics","Content":"content of cancel 1"}]""");
             _calendar.Lines.ShouldBe(
@@ -529,64 +519,21 @@ namespace Business.Tests.Services.Email
         }
 
         [Fact]
-        public async Task Nothing_booked_and_nothing_given_up_says_so()
+        public async Task A_cancellation_on_its_own_is_a_mail_too()
         {
-            Mail mail = await SendAsync([], []);
+            Mail mail = (await SendAsync([], [Booking()])).ShouldHaveSingleItem();
 
-            ApprovedFile.ShouldMatch(mail.Body, "EmptyBookingMail");
+            mail.Subject.ShouldBe("[Booking_Cancellation]");
         }
 
-        public static TheoryData<string, bool, string> EveryDate
-        {
-            get
-            {
-                return new TheoryData<string, bool, string>
-                {
-                    { "weekly", false, "Monday" },
-                    { "weekly", true, "2031-03-05" },
-                    { "monthly", false, "[Every_0_of_the_month: 20]" },
-                    { "monthly", true, "2031-03-05" },
-                    // A fixed day is its own date, whatever was selected.
-                    { "fixed", false, "2031-12-24" },
-                    { "fixed", true, "2031-12-24" },
-                };
-            }
-        }
-
-        private static TrainGroupDate DateOf(string kind)
-        {
-            switch (kind)
-            {
-                case "weekly":
-                    return Weekly();
-                case "monthly":
-                    return Monthly();
-                default:
-                    return FixedDay();
-            }
-        }
-
-        [Theory]
-        [MemberData(nameof(EveryDate))]
-        public async Task A_date_reads_as_the_day_or_as_how_it_repeats(string kind, bool isOneOff, string expected)
-        {
-            TrainGroupParticipant booking = Booking(DateOf(kind), isOneOff ? Selected : null);
-
-            Mail mail = await SendAsync([booking], [booking, booking]);
-
-            Listed(mail.Body, "added").ShouldBe([expected]);
-            Listed(mail.Body, "removed").ShouldBe([expected, expected]);
-        }
-
-        // A day with nothing on it shows whatever the one before it did.
+        // It used to go anyway, to say that no bookings were added and none were removed.
         [Fact]
-        public async Task A_booking_on_no_day_reads_like_the_one_before_it()
+        public async Task Nothing_booked_and_nothing_given_up_is_no_mail()
         {
-            TrainGroupParticipant nothing = Booking(new TrainGroupDate());
+            List<Mail> mails = await SendAsync([], []);
 
-            Mail mail = await SendAsync([nothing, Booking(Weekly()), nothing], []);
-
-            Listed(mail.Body, "added").ShouldBe(["", "Monday", "Monday"]);
+            mails.ShouldBeEmpty();
+            _calendar.Lines.ShouldBeEmpty();
         }
 
         // How to use the files, only as far as there are any. A booking that was stopped from a later date
@@ -604,11 +551,11 @@ namespace Business.Tests.Services.Email
             _calendar.EndFiles = endFiles;
             _calendar.CancelFiles = cancelFiles;
 
-            Mail mail = await SendAsync([Booking(Weekly())], [Booking(Weekly())]);
+            Mail mail = (await SendAsync([Booking()], [Booking()])).ShouldHaveSingleItem();
 
-            mail.Body.Contains("[Calendar_Integration]").ShouldBe(explainsAdding || explainsRemoving);
-            mail.Body.Contains("[Add_to_Calendar]").ShouldBe(explainsAdding);
-            mail.Body.Contains("[Remove_from_Calendar]").ShouldBe(explainsRemoving);
+            mail.Body.Contains("[In_your_calendar]").ShouldBe(explainsAdding || explainsRemoving);
+            mail.Body.Contains("[Open_each_file_that_starts_with_add_it_adds_or_updates_the_session]").ShouldBe(explainsAdding);
+            mail.Body.Contains("[Open_each_file_that_starts_with_cancel_it_takes_off_what_no_longer_applies]").ShouldBe(explainsRemoving);
         }
 
         [Fact]
@@ -617,10 +564,10 @@ namespace Business.Tests.Services.Email
             _settings["Gmail:Email"] = null;
             _calendar.AddFiles = 1;
 
-            Mail mail = await SendAsync([Booking(Weekly())], [Booking(Weekly())]);
+            Mail mail = (await SendAsync([Booking()], [Booking()])).ShouldHaveSingleItem();
 
             mail.Attachments.ShouldBe("");
-            mail.Body.ShouldNotContain("[Calendar_Integration]");
+            mail.Body.ShouldNotContain("[In_your_calendar]");
             _calendar.Lines.ShouldBeEmpty();
         }
 
@@ -629,7 +576,7 @@ namespace Business.Tests.Services.Email
         {
             _calendar.IsBroken = true;
 
-            await Should.ThrowAsync<ArgumentNullException>(() => SendAsync([Booking(Weekly())], [Booking(Weekly())]));
+            await Should.ThrowAsync<ArgumentNullException>(() => SendAsync([Booking()], [Booking()]));
         }
 
         // Only a missing address counts as none.
@@ -639,7 +586,7 @@ namespace Business.Tests.Services.Email
             _settings["Gmail:Email"] = "";
             _calendar.AddFiles = 1;
 
-            Mail mail = await SendAsync([Booking(Weekly())], []);
+            Mail mail = (await SendAsync([Booking()], [])).ShouldHaveSingleItem();
 
             mail.Attachments.ShouldContain("add-1.ics");
         }

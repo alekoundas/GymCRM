@@ -29,6 +29,7 @@ namespace API.Controllers
         private readonly IDataService _dataService;
         private readonly IMapper _mapper;
         private readonly IEmailService _emailService;
+        private readonly IEmailWriter _emailWriter;
         private readonly IStringLocalizer _localizer;
         //private readonly ILogger<TrainGroupDateController> _logger;
 
@@ -36,11 +37,13 @@ namespace API.Controllers
             IDataService dataService,
             IMapper mapper,
             IStringLocalizer localizer,
-            IEmailService emailService) : base(dataService, mapper, localizer)
+            IEmailService emailService,
+            IEmailWriter emailWriter) : base(dataService, mapper, localizer)
         {
             _dataService = dataService;
             _mapper = mapper;
             _emailService = emailService;
+            _emailWriter = emailWriter;
             _localizer = localizer;
         }
 
@@ -62,10 +65,13 @@ namespace API.Controllers
             if (users.Count == 0)
                 return new ApiResponse<bool>().SetErrorResponse(_localizer[TranslationKeys.Requested_0_not_found, typeof(User).Name]);
 
+            // In the same frame as the app's own mails, the gym's words left as they are.
+            EmailMessage message = _emailWriter.FromTheGym(dto.Subject, dto.Body);
+
             // Written down and handed to the background sender. Sending here meant one
             // Gmail round trip per recipient on the request thread, which timed the
             // browser out long before a list this size was through.
-            await _emailService.QueueEmailAsync(users, dto.Subject, dto.Body);
+            await _emailService.QueueEmailAsync(users, message.Subject, message.Body);
 
             return new ApiResponse<bool>().SetSuccessResponse(true, _localizer[TranslationKeys._0_emails_queued, users.Count.ToString()]);
         }

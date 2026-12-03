@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Tests.Shared;
 
 namespace API.Tests.Controllers
 {
@@ -370,10 +371,10 @@ namespace API.Tests.Controllers
             return PostAsync<bool>(Caller.Nobody, "api/Auth/PasswordForgot", new { email }, language);
         }
 
-        // The token of the link in the last mail.
+        // The token of the link in the last mail, read the way a mail program reads the address.
         private string TokenInMail()
         {
-            string link = Regex.Match(Emails.Bodies.Last(), "href=\"([^\"]+)\"").Groups[1].Value;
+            string link = WebUtility.HtmlDecode(Regex.Match(Emails.Bodies.Last(), "href=\"([^\"]+)\"").Groups[1].Value);
 
             return Uri.UnescapeDataString(link[(link.IndexOf("&token=", StringComparison.Ordinal) + "&token=".Length)..]);
         }
@@ -385,10 +386,23 @@ namespace API.Tests.Controllers
 
             (await ForgotAsync("maria+gym@gym.test")).ShouldSucceed(English.Of(TranslationKeys.Password_reset_email_sent));
 
-            Emails.Lines.ShouldBe(["send maria+gym@gym.test: Reset Your Password"]);
-            Emails.Bodies.Single().ShouldContain("<a href=\"http://gym.test/users/reset-password?email=maria%2Bgym%40gym.test&token=");
-            Emails.Bodies.Single().ShouldContain("This link expires in 24 hours.");
+            Emails.Lines.ShouldBe([$"send maria+gym@gym.test: {Greek.Of(TranslationKeys.Reset_your_password)}"]);
+            Emails.Bodies.Single().ShouldContain("<a href=\"http://gym.test/users/reset-password?email=maria%2Bgym%40gym.test&amp;token=");
+            Emails.Bodies.Single().ShouldContain(Greek.Of(TranslationKeys.The_link_works_for_24_hours));
             TokenInMail().ShouldNotBeEmpty();
+        }
+
+        // The mail as it goes, and the copy the Emails page keeps, with the token put aside: it is
+        // new each time.
+        [Fact]
+        public async Task The_reset_mail_in_full()
+        {
+            await AccountAsync("maria", x => x.Email = "maria@gym.test");
+
+            await ForgotAsync("maria@gym.test");
+
+            ApprovedFile.ShouldMatch(Regex.Replace(Emails.Bodies.Single(), "token=[^\"<&\\s]+", "token=TOKEN"), "PasswordResetMail");
+            ApprovedFile.ShouldMatch(Emails.StoredBodies.Single(), "PasswordResetMailKept");
         }
 
         // Staff read the Emails page, and the link chooses a new password for whoever holds it, so
@@ -404,9 +418,9 @@ namespace API.Tests.Controllers
             kept.ShouldNotContain("href");
             kept.ShouldNotContain("token");
             kept.ShouldNotContain(Uri.EscapeDataString(TokenInMail()));
-            kept.ShouldContain("Password Reset Request");
-            kept.ShouldContain("(The link is in the email only.)");
-            kept.ShouldContain("This link expires in 24 hours.");
+            kept.ShouldContain(Greek.Of(TranslationKeys.We_received_a_request_to_reset_your_password));
+            kept.ShouldContain(Greek.Of(TranslationKeys.The_link_is_in_the_email_only));
+            kept.ShouldContain(Greek.Of(TranslationKeys.The_link_works_for_24_hours));
         }
 
         // The answer is the same, so nobody can find out who is a member.
@@ -429,7 +443,7 @@ namespace API.Tests.Controllers
 
             await ForgotAsync("MARIA@gym.test");
 
-            Emails.Lines.ShouldBe(["send MARIA@gym.test: Reset Your Password"]);
+            Emails.Lines.ShouldBe([$"send MARIA@gym.test: {Greek.Of(TranslationKeys.Reset_your_password)}"]);
         }
 
         [Fact]
@@ -438,15 +452,19 @@ namespace API.Tests.Controllers
             (await ForgotAsync("")).ShouldBeBad(English.Required("Email"));
         }
 
-        // The answer follows the language; the mail does not.
-        [Fact]
-        public async Task The_mail_is_in_english_whatever_the_language()
+        // The answer follows the language of the request, written after the mail; the mail is in
+        // Greek whatever it is. It used to be in English, whatever it was.
+        [Theory]
+        [InlineData("en")]
+        [InlineData("de")]
+        [InlineData("el")]
+        public async Task The_mail_is_in_greek_and_the_answer_in_the_language_of_the_request(string language)
         {
             await AccountAsync();
 
-            (await ForgotAsync("maria@gym.test", "el")).Messages["success"].Single().ShouldNotBe(English.Of(TranslationKeys.Password_reset_email_sent));
+            (await ForgotAsync("maria@gym.test", language)).ShouldSucceed(Language.Text(language, TranslationKeys.Password_reset_email_sent));
 
-            Emails.Lines.ShouldBe(["send maria@gym.test: Reset Your Password"]);
+            Emails.Lines.ShouldBe([$"send maria@gym.test: {Greek.Of(TranslationKeys.Reset_your_password)}"]);
         }
 
 

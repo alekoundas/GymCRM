@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Badge } from "primereact/badge";
 import { Button } from "primereact/button";
 import { Card } from "primereact/card";
@@ -120,12 +121,20 @@ function FullDatesContent({ dates }: { dates: string[] }) {
   );
 }
 
+// The tabs in the order they are drawn below, by the name a link can open one with:
+// ?tab=my-bookings from the button in a booking mail.
+const BOOKING_TABS = ["book", "my-bookings"];
+
+const tabIndexOf = (search: string): number =>
+  BOOKING_TABS.indexOf(new URLSearchParams(search).get("tab") ?? "");
+
 // Booking and unbooking are separate calls now: Book adds, End and Cancel take away,
 // and skip / rejoin keep their own endpoints. Nothing here deletes a booking - an
 // ended one stays so the profile calendar can show every session it covered.
 export default function TrainGroupsBookingCalendarPage() {
   const { t } = useTranslator();
   const apiService = useApiService();
+  const location = useLocation();
 
   const ownId = TokenService.getUserId() ?? "";
   const isStaff = TokenService.isUserAllowed("TrainGroupParticipants_View");
@@ -138,7 +147,15 @@ export default function TrainGroupsBookingCalendarPage() {
   const today = startOfDay(new Date());
   const [weekStart, setWeekStart] = useState<Date>(today);
   const [selectedDay, setSelectedDay] = useState<Date>(today);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number>(() =>
+    Math.max(0, tabIndexOf(location.search)),
+  );
+
+  // A link to another tab while the page is already open.
+  useEffect(() => {
+    const index = tabIndexOf(location.search);
+    if (index >= 0) setActiveIndex(index);
+  }, [location.search]);
 
   const [slots, setSlots] = useState<TimeSlotResponseDto[]>([]);
   const [bookedDays, setBookedDays] = useState<Record<string, number>>({});

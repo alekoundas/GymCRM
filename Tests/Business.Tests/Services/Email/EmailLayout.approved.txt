@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Title</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
+<tr>
+<td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+<tr>
+<td style="padding:0 4px 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:bold;letter-spacing:0.5px;color:#102a43;">RosaCoreLab</td>
+</tr>
+<tr>
+<td style="background-color:#ffffff;border:1px solid #e4e7eb;border-radius:8px;padding:28px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1f2933;">
+<h1 style="margin:0 0 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:bold;color:#102a43;">Heading</h1>
+<p style="margin:0 0 16px;">A paragraph,<br>
+over two lines.</p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.4;font-weight:bold;color:#102a43;">Section</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border-collapse:collapse;border-top:1px solid #e4e7eb;">
+<tr>
+<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e4e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:#616e7c;">Label</td>
+<td align="right" style="padding:8px 0;border-bottom:1px solid #e4e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#102a43;">Value</td>
+</tr>
+<tr>
+<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e4e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:#616e7c;">Second label</td>
+<td align="right" style="padding:8px 0;border-bottom:1px solid #e4e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#102a43;">2</td>
+</tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
+<tr>
+<td style="padding:12px 16px;background-color:#f5f7fa;border:1px solid #e4e7eb;border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2933;">
+<div style="margin:0 0 4px;font-size:13px;color:#616e7c;">Note from</div>
+<div>What they wrote.</div>
+</td>
+</tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;">
+<tr>
+<td style="padding:12px 16px;border:1px solid #e4e7eb;border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2933;">
+<div style="font-weight:bold;color:#102a43;">Group</div>
+<div>Wednesday &#183; 18:00–19:00</div>
+<div style="margin-top:6px;font-size:14px;color:#616e7c;">A note</div>
+<div style="margin-top:6px;font-size:14px;color:#616e7c;">Another note</div>
+</td>
+</tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;">
+<tr>
+<td style="padding:12px 16px;border:1px solid #e4e7eb;border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2933;">
+<div style="font-weight:bold;color:#102a43;">Group without notes</div>
+<div>Friday</div>
+</td>
+</tr>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
+<tr>
+<td style="border-radius:6px;background-color:#2563eb;">
+<a href="https://gym.test/page?a=1&amp;b=2" target="_blank" style="display:inline-block;padding:12px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:bold;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:6px;">Button</a>
+</td>
+</tr>
+</table>
+<p style="margin:0 0 16px;font-size:14px;color:#616e7c;">If the button does not work:<br>
+<a href="https://gym.test/page?a=1&amp;b=2" target="_blank" style="color:#2563eb;word-break:break-all;">https://gym.test/page?a=1&amp;b=2</a></p>
+<p>The gym's <b>own</b> html.</p>
+<p style="margin:24px 0 0;">Best wishes,<br>
+<strong>RosaCoreLab</strong></p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

@@ -4,7 +4,7 @@ The libraries and versions of StepinFlow's backend tests, on .NET 8 like the app
 code does today: a test that reads oddly may be pinning a bug, and its comment says so. The app was
 changed for some of what they found: the security holes and the bugs under "and fixed" below.
 
-4,163 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
+4,258 tests, half a minute. Run from this folder, or from Visual Studio's Test Explorer (`GymCRM.sln`,
 folder Tests):
 
 ```powershell
@@ -90,6 +90,7 @@ Left as it is:
 | A change to a member that was refused had already changed their role | The role is given last |
 | Stopping a booking from a later date took its every session out of the member's own calendar (Google, phone) | The calendar file ends the series at the last session that is kept |
 | A calendar entry had one name in Greek and another in English, so a file in the other language did not find it | One name in every language, the Greek one |
+| A mail was in the language of whoever's click sent it (the trainer's, the administrator's), and the one to choose a new password in English | Every mail is in Greek |
 
 ## Bugs: found on the way, pinned as they are
 
@@ -105,7 +106,7 @@ Left as it is:
 - The same date can be skipped twice in one request, and the same member added or marked present twice.
 - Booking a single session together with a day of the month that falls on the same date books it twice, past
   the group's size.
-- The mail about the last lesson does not name a session that was written by hand, and is in the trainer's language.
+- The mail about the last lesson does not name a session that was written by hand.
 - A date that is `null` answers 500 instead of a bad request.
 - A grid's second sort goes the way of the first, and sorting by status beside another column counts for nothing.
 - `GenericRepository.ToList` takes the tracking flag the opposite way to `ToListAsync`.
