@@ -8,7 +8,8 @@ import { withAlpha } from "../../services/CategoryColorService";
 // stays in the theme's own colour on a light tint of it, as category labels do.
 export const DELOAD_COLOR = "#0d9488";
 
-// What a deload week says when the trainer wrote nothing for it.
+// What the Start dialog says for a deload week the trainer wrote nothing for. The
+// banner during the workout says nothing in that case.
 export const DEFAULT_DELOAD_MESSAGE =
   "Train lighter this week, with less weight and good form";
 
@@ -51,7 +52,8 @@ export function WorkoutPlanDeloadTagComponent({
 
 interface IField {
   weekNumber: number;
-  // What the trainer wrote for the week. Blank shows DEFAULT_DELOAD_MESSAGE.
+  // What the trainer wrote for the week. When it is blank, the Start dialog shows
+  // DEFAULT_DELOAD_MESSAGE and the banner shows no text.
   message?: string;
   // The banner at the top of the plan while the workout runs; otherwise the panel
   // at the top of the Start dialog.
@@ -65,7 +67,10 @@ export default function WorkoutPlanDeloadComponent({
 }: IField) {
   const { t } = useTranslator();
 
-  const text = message?.trim() ? message.trim() : t(DEFAULT_DELOAD_MESSAGE);
+  // The banner repeats only what the trainer wrote. The Start dialog, read before the
+  // weights are picked, falls back to the default line.
+  const trainerText = message?.trim() ?? "";
+  const text = trainerText || (isPinned ? "" : t(DEFAULT_DELOAD_MESSAGE));
 
   // Slides down into place when it appears, unless the phone asks for less motion.
   const isMotionReduced =
@@ -81,7 +86,7 @@ export default function WorkoutPlanDeloadComponent({
       className={className}
       style={isPinned ? pinnedStyle : tintStyle}
       role={isPinned ? "status" : undefined}
-      title={isPinned ? text : undefined}
+      title={isPinned && text ? text : undefined}
     >
       <i
         className="pi pi-angle-double-down text-2xl flex-none"
@@ -94,16 +99,18 @@ export default function WorkoutPlanDeloadComponent({
             {t("Week")} {weekNumber}
           </span>
         </div>
-        <span
-          className="line-height-3"
-          style={{
-            whiteSpace: "pre-line",
-            overflowWrap: "anywhere",
-            ...(isPinned ? clampStyle : {}),
-          }}
-        >
-          {text}
-        </span>
+        {text && (
+          <span
+            className="line-height-3"
+            style={{
+              whiteSpace: "pre-line",
+              overflowWrap: "anywhere",
+              ...(isPinned ? clampStyle : {}),
+            }}
+          >
+            {text}
+          </span>
+        )}
       </div>
     </div>
   );

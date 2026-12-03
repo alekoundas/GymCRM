@@ -204,7 +204,7 @@ The sound code is written here and reused by 5b.
 
 *On Start.* Two falling notes, made in the browser with no sound file. They play only once the server has confirmed the start, so a failed start stays silent. The banner slides down into place, or simply appears if the phone asks for less motion. The sound code is `Client/src/services/SoundService.tsx`, ready for 5b.
 
-*During the workout.* The banner is pinned at the top with a solid background, so exercises scroll under it, and shows at most two lines (the full text is in the week's message box). It comes from the server, so it is still there after a reload. The timer bar shows "Deload" next to "Σε εξέλιξη"; in a narrow column the tag moves under the label instead of squeezing it. Both go away on Finish.
+*During the workout.* The banner is pinned at the top with a solid background, so exercises scroll under it, and shows at most two lines of the trainer's message (the full text is in the week's message box). For a week with no message it shows only its title and the week number; the default line appears only in the Start dialog (changed on 2026-12-03). It comes from the server, so it is still there after a reload. The timer bar shows "Deload" next to "Σε εξέλιξη"; in a narrow column the tag moves under the label instead of squeezing it. Both go away on Finish.
 
 *Plan list.* A "Deload" tag next to the week while the plan's current week is a deload week.
 
@@ -221,7 +221,7 @@ Checked on a test database with made-up plans: ticking and unticking a week, sav
 
 **Done.** No server change and no migration: the server already sends the timer's reading.
 
-*Keep screen on.* An «Οθόνη πάντα ανοιχτή» switch on its own row in the timer bar, under the timer and Finish. It is off until the member turns it on, and each phone remembers it for every workout after that. While a workout runs and the page is on screen, the screen stays on. The phone lets go whenever the page is hidden, so it is asked again on coming back and on the next tap. If the phone says no (Android does in battery saver), a short line under the switch says so. A browser that can't do it doesn't show the switch. It needs https, which the live site has.
+*Keep screen on.* A «Κράτα την οθόνη ανοιχτή» switch (first called «Οθόνη πάντα ανοιχτή», renamed on 2026-12-03) on its own row in the timer bar, under the timer and Finish. It is off until the member turns it on, and each phone remembers it for every workout after that. While a workout runs and the page is on screen, the screen stays on. The phone lets go whenever the page is hidden, so it is asked again on coming back and on the next tap. If the phone says no (Android does in battery saver), a short line under the switch says so. A browser that can't do it doesn't show the switch. It needs https, which the live site has.
 
 *1-hour alert.* When the timer reaches 1:00:00, three rising notes play twice, and a «1 ώρα προπόνησης» message with a close button appears at the top of the timer bar. The notes differ from the falling deload notes and are louder, to carry across the gym. It comes once per workout on each device. The message stays until it is closed, even after a reload, and goes away on Finish.
 
