@@ -491,5 +491,19 @@
   "Write what happened": "Γράψε τι συνέβη",
   "Save and open history": "Αποθήκευση και άνοιγμα ιστορικού",
   "Tiredness": "Κούραση",
-  "Problem": "Πρόβλημα"
+  "Problem": "Πρόβλημα",
+  "Edit group": "Επεξεργασία ομάδας",
+  "Cancelled for this day": "Ακυρωμένη για αυτή την ημέρα",
+  "It does not show on the booking page on this day. The bookings of the members stay.": "Δεν φαίνεται στη σελίδα κρατήσεων αυτή την ημέρα. Οι κρατήσεις των μελών μένουν.",
+  "Disable this session for the day?": "Απενεργοποίηση της προπόνησης για αυτή την ημέρα;",
+  "It will not show on the booking page on this day. The bookings of the members stay and no email is sent, so let them know yourself.": "Δεν θα φαίνεται στη σελίδα κρατήσεων αυτή την ημέρα. Οι κρατήσεις των μελών μένουν και δεν στέλνεται email, οπότε ενημέρωσέ τους εσύ.",
+  "Yes, disable": "Ναι, απενεργοποίηση",
+  "Participants": "Συμμετέχοντες",
+  "Present": "Παρόντες",
+  "Nobody is booked on this day": "Κανείς δεν έχει κράτηση αυτή την ημέρα",
+  "Recurring booking": "Επαναλαμβανόμενη",
+  "Single session": "Μεμονωμένη",
+  "places": "θέσεις",
+  "Disable": "Απενεργοποίηση",
+  "Enable": "Ενεργοποίηση"
 }

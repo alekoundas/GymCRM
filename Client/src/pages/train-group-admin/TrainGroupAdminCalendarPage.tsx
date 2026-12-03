@@ -12,11 +12,9 @@ import GenericDialogComponent, {
   DialogControl,
 } from "../../components/core/dialog/GenericDialogComponent";
 import { useTrainGroupStore } from "../../stores/TrainGroupStore";
-import TrainGroupFormComponent from "./TrainGroupFormComponent";
 import { useApiService } from "../../services/ApiService";
-import { TrainGroupDto } from "../../model/entities/train-group/TrainGroupDto";
 import { useTranslator } from "../../services/TranslatorService";
-import TrainGroupParticipantGridComponent from "../train-group-participant/TrainGroupParticipantGridComponent";
+import TrainGroupSessionDialogComponent from "./TrainGroupSessionDialogComponent";
 import { TrainGroupUnavailableDateDto } from "../../model/entities/train-group-unavailable-date/TrainGroupUnavailableDateDto";
 import TrainGroupAttendanceFormComponent from "../train-group-attendance/TrainGroupAttendanceFormComponent";
 import { useTrainGroupAttendanceStore } from "../../stores/TrainGroupAttendanceStore";
@@ -46,20 +44,15 @@ export default function TrainGroupAdminCalendarPage() {
   const { t } = useTranslator();
   const apiService = useApiService();
 
-  const {
-    trainGroupDto,
-    resetTrainGroupDto,
-    setTrainGroupDto,
-    resetSelectedTrainGroupDate,
-  } = useTrainGroupStore();
-  const { selectedUserIds, resetSelectedUserIds } =
+  const { resetTrainGroupDto, resetSelectedTrainGroupDate } =
+    useTrainGroupStore();
+  const { selectedUserIds, resetSelectedUserIds, resetTrainGroupParticipants } =
     useTrainGroupAttendanceStore();
 
   const [isTakeAttendancesModalVisible, setTakeAttendancesModalVisibility] =
     useState(false); // Dialog visibility
   const [isViewModalVisible, setViewModalVisibility] = useState(false); // Dialog visibility
-  const [isDeleteDialogVisible, setDeleteDialogVisibility] = useState(false); // Dialog visibility
-  const [selectedDate, setSelectedDate] = useState<Date | null>(
+  const [selectedDate, setSelectedDate] = useState<Date>(
     toSelectedDate(new Date()),
   );
   const [selectedTrainGroupId, setSelectedTrainGroupId] = useState<number>(0);
@@ -93,22 +86,26 @@ export default function TrainGroupAdminCalendarPage() {
   const handleChangeDate = (value: Date) => {
     const dateCleaned = toSelectedDate(value);
     setSelectedDate(dateCleaned);
-
-    const timeSlotDto = new TimeSlotRequestDto();
-    timeSlotDto.selectedDate = dateCleaned.toISOString();
-    timeSlotDto.userId = TokenService.getUserId() ?? "";
-    apiService
-      .timeslots("TrainGroupDates/TimeSlots", timeSlotDto)
-      .then((response) => {
-        if (response) {
-          setTimeSlots(response);
-        }
-      });
+    loadTimeSlots(dateCleaned);
   };
 
-  // Bumped whenever the attendances dialog closes, so the grid underneath picks up
-  // the rows that were just taken. On close rather than on save: a save that only
-  // partly went through still leaves the grid showing what is really there.
+  // The day's sessions, read again after one is called off or back on: the open
+  // dialog then shows the session as it now is.
+  const loadTimeSlots = async (day: Date): Promise<void> => {
+    const timeSlotDto = new TimeSlotRequestDto();
+    timeSlotDto.selectedDate = day.toISOString();
+    timeSlotDto.userId = TokenService.getUserId() ?? "";
+
+    const response = await apiService.timeslots(
+      "TrainGroupDates/TimeSlots",
+      timeSlotDto,
+    );
+    if (response) setTimeSlots(response);
+  };
+
+  // Bumped whenever the attendances dialog closes, so the session's list underneath
+  // picks up the ones just taken. On close rather than on save: a save that only
+  // partly went through still leaves the list showing what is really there.
   const [attendancesVersion, setAttendancesVersion] = useState(0);
 
   const dialogControlTakeAttendances: DialogControl = {
@@ -118,19 +115,11 @@ export default function TrainGroupAdminCalendarPage() {
       setAttendancesVersion((previous) => previous + 1);
     },
   };
-  const dialogControlDelete: DialogControl = {
-    showDialog: () => setDeleteDialogVisibility(true),
-    hideDialog: () => setDeleteDialogVisibility(false),
-  };
-  const dialogControlView: DialogControl = {
-    showDialog: () => setViewModalVisibility(true),
-    hideDialog: () => setViewModalVisibility(false),
-  };
 
   const onSaveAttendances = async (): Promise<void> => {
     const AddData = selectedUserIds.map((id) => {
       const dto = new TrainGroupAttendanceDto();
-      dto.attendanceDate = selectedDate?.toISOString() ?? "";
+      dto.attendanceDate = selectedDate.toISOString();
       dto.trainGroupId = selectedTrainGroupId;
       dto.userId = id;
       return dto;
@@ -148,54 +137,55 @@ export default function TrainGroupAdminCalendarPage() {
   // Calling a session off and back on.
   const canEdit = TokenService.isUserAllowed("TrainGroups_Edit");
 
-  const onDateDisable = async (): Promise<void> => {
-    if (selectedTrainGroupId) {
-      const trainGroupUnavailableDateDto: TrainGroupUnavailableDateDto = {
-        trainGroupId: selectedTrainGroupId,
-        unavailableDate: selectedDate?.toISOString() ?? "",
-        id: 0,
-      };
+  // The session stays open and on its own day afterwards. It used to close and send the
+  // calendar back to today, so a session called off next month was out of sight at once.
+  const onDateDisable = async (): Promise<boolean> => {
+    if (!selectedTrainGroupId) return false;
 
-      const response = await apiService.create(
-        "trainGroupUnavailableDates",
-        trainGroupUnavailableDateDto
-      );
+    const trainGroupUnavailableDateDto: TrainGroupUnavailableDateDto = {
+      trainGroupId: selectedTrainGroupId,
+      unavailableDate: selectedDate.toISOString(),
+      id: 0,
+    };
 
-      if (response) {
-        dialogControlDelete.hideDialog();
-        dialogControlView.hideDialog();
-        resetTrainGroupDto();
-        resetSelectedTrainGroupDate();
-        setTimeSlots([]);
-        handleChangeDate(new Date());
-      }
-    }
+    const response = await apiService.create(
+      "trainGroupUnavailableDates",
+      trainGroupUnavailableDateDto
+    );
+    if (!response) return false;
+
+    await loadTimeSlots(selectedDate);
+    return true;
   };
 
-  const onDateEnable = async (): Promise<void> => {
+  const onDateEnable = async (): Promise<boolean> => {
     const unavailableTrainGroupId = timeSlots.find(
       (x) => x.trainGroupId === selectedTrainGroupId
     )?.unavailableTrainGroupId;
+    if (!unavailableTrainGroupId) return false;
 
-    if (unavailableTrainGroupId) {
-      const response = await apiService.delete(
-        "trainGroupUnavailableDates",
-        unavailableTrainGroupId
-      );
+    const response = await apiService.delete(
+      "trainGroupUnavailableDates",
+      unavailableTrainGroupId
+    );
+    if (!response) return false;
 
-      if (response) {
-        dialogControlView.hideDialog();
-        resetTrainGroupDto();
-        resetSelectedTrainGroupDate();
-        setTimeSlots([]);
-        handleChangeDate(new Date());
-      }
-    }
+    await loadTimeSlots(selectedDate);
+    return true;
   };
 
   // A group's category, if it still has one that exists.
   const categoryOf = (slot: TimeSlotResponseDto): CategoryTab | undefined =>
     categories.find((x) => x.id === slot.trainGroupCategoryId);
+
+  // The open session, as the day's list has it now.
+  const selectedSlot = timeSlots.find(
+    (x) => x.trainGroupId === selectedTrainGroupId
+  );
+  const selectedCategoryTab = selectedSlot && categoryOf(selectedSlot);
+  const selectedCategory = selectedCategoryTab?.color
+    ? { name: selectedCategoryTab.name, color: selectedCategoryTab.color }
+    : undefined;
 
   const noCategoryIndex = categories.length + 1;
   const hasUncategorised = timeSlots.some((x) => !categoryOf(x));
@@ -292,15 +282,13 @@ export default function TrainGroupAdminCalendarPage() {
                               label={`${formatClock(slot.startOn)} - ${slot.title}`}
                               style={slotStyle(slot)}
                               onClick={() => {
-                                apiService
-                                  .get<TrainGroupDto>("TrainGroups", slot.trainGroupId)
-                                  .then((x) => {
-                                    if (x) {
-                                      setTrainGroupDto(x);
-                                      setViewModalVisibility(true);
-                                      setSelectedTrainGroupId(slot.trainGroupId);
-                                    }
-                                  });
+                                // Nobody ticked and nobody listed yet: ticks left over
+                                // from another session's attendances would be saved
+                                // for this one, and its members listed under it.
+                                resetSelectedUserIds();
+                                resetTrainGroupParticipants();
+                                setSelectedTrainGroupId(slot.trainGroupId);
+                                setViewModalVisibility(true);
                               }}
                             />
                           ))}
@@ -316,66 +304,20 @@ export default function TrainGroupAdminCalendarPage() {
       </div>
 
       {/*                                     */}
-      {/*          View Train Group           */}
+      {/*        The session on its day       */}
       {/*                                     */}
-      <GenericDialogComponent
-        formMode={FormMode.VIEW}
+      <TrainGroupSessionDialogComponent
         visible={isViewModalVisible}
-        control={dialogControlView}
-      >
-        <div className="w-full">
-          <div className="flex justify-content-between align-items-center p-3">
-            <Button
-              label={t("Take attendances")}
-              onClick={() => dialogControlTakeAttendances.showDialog()}
-              severity="info"
-            />
-            <div></div>
-            <Button
-              label={t("Disable for this day")}
-              onClick={() => dialogControlDelete.showDialog()}
-              severity="danger"
-              visible={
-                canEdit &&
-                !timeSlots.find((x) => x.trainGroupId === selectedTrainGroupId)
-                  ?.isUnavailableTrainGroup
-              }
-            />
-            <Button
-              label={t("Enable for this day")}
-              onClick={() => onDateEnable()}
-              severity="success"
-              visible={
-                canEdit &&
-                timeSlots.find((x) => x.trainGroupId === selectedTrainGroupId)
-                  ?.isUnavailableTrainGroup
-              }
-            />
-          </div>
-
-          <TrainGroupFormComponent />
-
-          <TrainGroupParticipantGridComponent
-            trainGroupId={selectedTrainGroupId}
-            selectedDate={selectedDate ?? new Date()}
-            refreshToken={attendancesVersion}
-          />
-        </div>
-      </GenericDialogComponent>
-
-      {/*                                       */}
-      {/*          Delete Warning               */}
-      {/*                                       */}
-      <GenericDialogComponent
-        visible={isDeleteDialogVisible}
-        control={dialogControlDelete}
-        onDelete={onDateDisable}
-        formMode={FormMode.DELETE}
-      >
-        <div className="flex justify-content-center">
-          <p>{t("Are you sure")}?</p>
-        </div>
-      </GenericDialogComponent>
+        slot={selectedSlot}
+        category={selectedCategory}
+        selectedDate={selectedDate}
+        refreshToken={attendancesVersion}
+        canEdit={canEdit}
+        onHide={() => setViewModalVisibility(false)}
+        onTakeAttendances={() => dialogControlTakeAttendances.showDialog()}
+        onDisable={onDateDisable}
+        onEnable={onDateEnable}
+      />
 
       {/*                                       */}
       {/*          Take attendances             */}

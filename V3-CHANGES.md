@@ -15,7 +15,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [x] |
 | 4 | Admin statistics | 40 | [ ] |
 | 12 | Email fixes and a review of every app email | free | [x] |
-| 13 | Modern train-group dialog on the admin calendar | free | [ ] |
+| 13 | Modern train-group dialog on the admin calendar | free | [x] |
 | 14 | Category column in the admin train-groups list | free | [x] |
 | 15 | Client package security update | free | [x] |
 | 16 | Encrypted database backups, copies older than 60 days deleted | free | open a copy left |
@@ -410,6 +410,58 @@ Proposed (a mockup goes to you first, as with item 2):
 - "Take attendances" as the main action. "Disable for this day" moves aside as a quieter red action and still asks to confirm; "Enable for this day" takes its place when the day is disabled.
 - The details as a short summary instead of the greyed-out form, with an "Edit group" button that opens the group's edit page.
 - Full screen on a phone.
+
+**Done.** No migration and no server change. The new dialog is `Client/src/pages/train-group-admin/TrainGroupSessionDialogComponent.tsx`, built as in the approved mockup, with every member in one list and no pages.
+
+*Header.* The category label in its colour, the places as «6 / 8 θέσεις» (amber, with «Πλήρες», when full) and, on a disabled day, «Ακυρωμένη για αυτή την ημέρα» in red. Then the title, the day and hours («Τρίτη 8 Δεκεμβρίου · 18:00–19:00», only the start for a group with no duration) and the trainer. On a computer the dialog is 45rem wide.
+
+*Actions.*
+- «Πάρε παρουσίες» comes first.
+- «Επεξεργασία ομάδας» opens the group's edit page.
+- «Απενεργοποίηση για αυτήν την ημέρα» is a quieter red button and asks first. The question names the session and the day, and says that it will not show on the booking page, that the bookings stay, and that no email is sent, so the members should be told.
+- «Ενεργοποίηση για αυτήν την ημέρα» (green) replaces it on a disabled day and needs no question.
+- As before, only those allowed to edit groups see the edit, disable and enable buttons.
+- After disabling or enabling, the dialog stays open on the same day and shows the new state. It used to close and send the calendar back to today.
+
+*Participants.* Everyone who holds a place that day, in one list without pages, by name:
+- picture (or initials) and name;
+- «Επαναλαμβανόμενη» or «Μεμονωμένη» (every place on a fixed-day group counts as single);
+- «Υπόλοιπο» in the balance's colour;
+- «Παρών» or «Χωρίς καταγραφή».
+
+Above the list are the number booked and «Παρόντες: n». A day with nobody says «Κανείς δεν έχει κράτηση αυτή την ημέρα». The list is read again when the attendances window closes.
+
+*Details.* The greyed-out form is gone. Start, duration, places, trainer and category are in the header. The description, when there is one, sits in a box under the list, with its line breaks kept.
+
+*Phone.* Full screen, with the list scrolling and the buttons at the bottom. The two smaller buttons share a row when their labels fit and take a row each when they don't (at the default text size they take a row each).
+
+*Fixed on the way.*
+- «Πάρε παρουσίες» offered only the ten members on the old grid's current page. It now offers everyone booked that day.
+- Ticks left in one session's attendances window could be saved for the next session opened, because they were cleared only after a successful save. They are now cleared whenever a session is opened.
+
+`TrainGroupParticipantGridComponent.tsx`, the old grid used only here, is deleted. The page no longer reads the group itself: the day's sessions already carry what the header needs.
+
+14 new texts, in all 21 language files (Greek and English; the others show English for now, like the other newer texts). No tests were added: the change is client-only, and the client has no test setup. The two changed files pass a strict TypeScript check, and the client builds.
+
+*Checked in a browser* on a test database with made-up members and groups:
+- a group with a category, recurring and single bookings, balances above, at and below zero, two attendances taken and a two-line description;
+- a group with 12 members: all listed, and all 12 offered for attendances;
+- attendances taken from the dialog: the list updated (Παρόντες 2 → 4, the two balances one lower);
+- a full group disabled through the question and enabled again, staying open on its day; «Όχι» changed nothing;
+- a fixed-day group, and a group nobody booked;
+- «Επεξεργασία ομάδας» opens the group's edit page;
+- a tick left in one session's attendances is gone in the next;
+- phone width, a resize across it with the dialog open, a dark and a light theme.
+
+The check found three faults, fixed before finishing:
+- The grey labels (the places, «Χωρίς καταγραφή») came out in the loud primary colour, because none of the themes colours a "secondary" label. They are now drawn with PrimeFlex's surface classes.
+- On a phone, «Απενεργοποίηση» was cut off at the default text size.
+- The dialog kept the size it first opened with: a window resized (or a tablet turned) across the phone width kept the old one.
+
+Noted, not changed (each could be a new item):
+- The day's session list beside the calendar does not mark a disabled session.
+- The app's other "secondary" labels (on the booking page, the workout plans, the health questions, the exercise history and the phone numbers) still come out in the primary colour.
+- On a computer that is not set to UTC, the API shows every session's hours shifted by the computer's offset, and an end time can come before the start. The booking page shows the same. The live server runs on UTC and is not affected.
 
 ## 14. Category column in the admin train-groups list (free)
 

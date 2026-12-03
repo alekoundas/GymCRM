@@ -491,5 +491,19 @@
   "Write what happened": "Write what happened",
   "Save and open history": "Save and open history",
   "Tiredness": "Tiredness",
-  "Problem": "Problem"
+  "Problem": "Problem",
+  "Edit group": "Edit group",
+  "Cancelled for this day": "Cancelled for this day",
+  "It does not show on the booking page on this day. The bookings of the members stay.": "It does not show on the booking page on this day. The bookings of the members stay.",
+  "Disable this session for the day?": "Disable this session for the day?",
+  "It will not show on the booking page on this day. The bookings of the members stay and no email is sent, so let them know yourself.": "It will not show on the booking page on this day. The bookings of the members stay and no email is sent, so let them know yourself.",
+  "Yes, disable": "Yes, disable",
+  "Participants": "Participants",
+  "Present": "Present",
+  "Nobody is booked on this day": "Nobody is booked on this day",
+  "Recurring booking": "Recurring booking",
+  "Single session": "Single session",
+  "places": "places",
+  "Disable": "Disable",
+  "Enable": "Enable"
 }

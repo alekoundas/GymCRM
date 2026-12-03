@@ -498,6 +498,20 @@
   'Save and open history': string;
   'Tiredness': string;
   'Problem': string;
+  'Edit group': string;
+  'Cancelled for this day': string;
+  'It does not show on the booking page on this day. The bookings of the members stay.': string;
+  'Disable this session for the day?': string;
+  'It will not show on the booking page on this day. The bookings of the members stay and no email is sent, so let them know yourself.': string;
+  'Yes, disable': string;
+  'Participants': string;
+  'Present': string;
+  'Nobody is booked on this day': string;
+  'Recurring booking': string;
+  'Single session': string;
+  'places': string;
+  'Disable': string;
+  'Enable': string;
     }
 
 
