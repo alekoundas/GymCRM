@@ -515,5 +515,7 @@
   "_0_days": "{0} ημέρες",
   "_0_attendances": "{0} παρουσίες",
   "Total": "Σύνολο",
-  "No attendances in this period": "Καμία παρουσία σε αυτό το διάστημα"
+  "No attendances in this period": "Καμία παρουσία σε αυτό το διάστημα",
+  "You are answering for the member": "Απαντάς για λογαριασμό του μέλους",
+  "It goes at the end of the medical history of the member": "Μπαίνει στο τέλος του ιατρικού ιστορικού του μέλους"
 }

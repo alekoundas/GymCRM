@@ -4,8 +4,10 @@ import { Button } from "primereact/button";
 import { Chip } from "primereact/chip";
 import { Dialog } from "primereact/dialog";
 import { InputTextarea } from "primereact/inputtextarea";
+import { Message } from "primereact/message";
 import { useApiService } from "../../services/ApiService";
 import { useTranslator } from "../../services/TranslatorService";
+import { TokenService } from "../../services/TokenService";
 import { WorkoutPlanRecordingDto } from "../../model/entities/workout-plan-recording/WorkoutPlanRecordingDto";
 import {
   NUMBERS_PER_BAND,
@@ -35,13 +37,17 @@ const scaleRowStyle = {
 interface IField {
   // The workout that was just stopped. The dialog is open while it is set.
   recording: WorkoutPlanRecordingDto | null;
+  // Whose workout it is, named to an admin who stopped it for the member.
+  memberName?: string;
   onClose: () => void;
 }
 
 // After Stop: how tired the member got, then whether anything went wrong. The workout
-// has already stopped, so skipping or closing loses nothing but the answers.
+// has already stopped, so skipping or closing loses nothing but the answers. An admin who
+// stopped a member's workout at the desk answers for the member, or skips.
 export default function WorkoutPlanFeedbackDialogComponent({
   recording,
+  memberName,
   onClose,
 }: IField) {
   const { t } = useTranslator();
@@ -67,6 +73,21 @@ export default function WorkoutPlanFeedbackDialogComponent({
   const isChoiceMissing = hadProblem === null;
   const isProblemMissing = hadProblem === true && problem.trim() === "";
 
+  // Somebody else's workout: an admin answering for the member. The questions still
+  // speak to the member, as the admin asks them across the desk.
+  const isForMember =
+    recording !== null &&
+    recording.userId.toLowerCase() !== TokenService.getUserId()?.toLowerCase();
+
+  // Where the history with the new problem can be seen: the member's own profile, or the
+  // member's profile in the admin pages for an admin allowed to open it there.
+  const historyLink = !isForMember
+    ? "/users/profile?tab=medical-history"
+    : TokenService.isUserAllowed("Users_View")
+      ? `/administrator/users/${recording?.userId}/profile?tab=medical-history`
+      : null;
+  const opensHistory = hadProblem === true && historyLink !== null;
+
   const onSkip = () => {
     if (!isSaving) onClose();
   };
@@ -90,7 +111,7 @@ export default function WorkoutPlanFeedbackDialogComponent({
     onClose();
     // The profile reads the member afresh as it opens, so the tab shows the new entry
     // and a later Save there cannot put the old text back over it.
-    if (hadProblem) navigate("/users/profile?tab=medical-history");
+    if (opensHistory && historyLink) navigate(historyLink);
   };
 
   const header = recording && (
@@ -114,9 +135,9 @@ export default function WorkoutPlanFeedbackDialogComponent({
         onClick={onSkip}
       />
       <Button
-        label={hadProblem ? t("Save and open history") : t("Save")}
-        icon={hadProblem ? "pi pi-arrow-right" : "pi pi-check"}
-        iconPos={hadProblem ? "right" : "left"}
+        label={opensHistory ? t("Save and open history") : t("Save")}
+        icon={opensHistory ? "pi pi-arrow-right" : "pi pi-check"}
+        iconPos={opensHistory ? "right" : "left"}
         loading={isSaving}
         onClick={onSave}
       />
@@ -166,6 +187,15 @@ export default function WorkoutPlanFeedbackDialogComponent({
     >
       {recording && (
         <div className="flex flex-column gap-4">
+          {/* As in the Start dialog: the admin is told whose answers these are before
+              the questions, which speak to the member. */}
+          {isForMember && memberName && (
+            <Message
+              severity="info"
+              className="w-full justify-content-start"
+              text={`${t("You are answering for the member")}: ${memberName}`}
+            />
+          )}
           <div className="flex flex-column gap-2">
             <div className="flex flex-wrap align-items-baseline justify-content-between column-gap-3 row-gap-1">
               <span
@@ -257,7 +287,9 @@ export default function WorkoutPlanFeedbackDialogComponent({
                   onChange={(e) => setProblem(e.target.value)}
                 />
                 <small className="text-color-secondary">
-                  {t("It goes at the end of your medical history")}
+                  {isForMember
+                    ? t("It goes at the end of the medical history of the member")
+                    : t("It goes at the end of your medical history")}
                 </small>
                 {isSaveTried && isProblemMissing && (
                   <small className="p-error">{t("Write what happened")}</small>

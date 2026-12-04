@@ -17,6 +17,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 12 | Email fixes and a review of every app email | free | [x] |
 | 13 | Modern train-group dialog on the admin calendar | free | [x] |
 | 14 | Category column in the admin train-groups list | free | [x] |
+| 24 | The questions after Stop also for an admin who stops a member's workout | free | [x] |
 | 15 | Client package security update | free | [x] |
 | 16 | Encrypted database backups, copies older than 60 days deleted | free | open a copy left |
 | 17 | Database files kept out of Docker builds | free | [x] |
@@ -261,7 +262,7 @@ Order from the owner: tiredness first, then "how did it go, any problem?".
 
 **Done.** One migration, generated with the EF CLI: `Migration_24` adds `Tiredness` (a number) and `HadProblem` (yes/no) to `WorkoutPlanRecordings`, both empty by default, so every earlier workout has no answers.
 
-*Who is asked.* The member, right after pressing Stop on their own workout. An admin who stops a member's workout is not asked; an admin's own workout asks as usual. A workout that lapses after 3 hours is never asked.
+*Who is asked.* The member, right after pressing Stop on their own workout. An admin who stops a member's workout is not asked; an admin's own workout asks as usual. A workout that lapses after 3 hours is never asked. (Item 24 later gave the admin the dialog too.)
 
 *The dialog.* As in the mockup: "Η προπόνηση ολοκληρώθηκε", with the plan and the time as the timer shows it ("nov26 day2 · 52:10" rather than "52 λεπτά"). The twenty numbers stay neutral until one is picked. The picked one turns green (1-8), amber (9-12) or red (13-20), and the line beside the question reads "14 · Δύσκολη". Both questions are required: Save with one unanswered shows what is missing under it. "Είχα πρόβλημα" opens the day and plan label, a box for up to 2,000 characters, and "Μπαίνει στο τέλος του ιατρικού σου ιστορικού". "Παράλειψη" or the X closes it with nothing saved; the workout is already stopped.
 
@@ -524,6 +525,30 @@ The list at Admin → Train Groups (`TrainGroupAdminPage.tsx`) doesn't show cate
 *Sort.* By the category's name, A→Z or Z→A. Groups in no category come last either way, and groups in the same category go by title. The server does it in `TrainGroupsController.cs`, and the filter too, because the generic filter couldn't pick out the groups in no category. Two small helpers are added to the repository (`ThenBy` and `ThenByDescending` by key). 11 new tests (4,118 in all), each seen failing with its part of the change switched off.
 
 Checked on a test database with made-up categories (one with no colour, which shows its preset) and groups, created out of name order: the labels, the filter with one category, several, and "Χωρίς κατηγορία" (rows and count right), the filter kept after a reload, both sort directions, a dark and a light theme, phone width (the page doesn't scroll sideways, the grid scrolls in its own box as before). The new column makes the grid wider: with the side menu open, it now scrolls sideways at 1440px and fits at 1920px.
+
+## 24. The questions after Stop also for an admin who stops a member's workout (free)
+
+Added by you on 2026-12-04. Item 9 left the admin out on purpose: an admin who pressed Τέλος on a member's workout got no dialog, and the server refused an admin's answers. Now the admin sees the same dialog and can answer for the member or skip it.
+
+**Done.** No migration.
+
+*Who is asked.* Whoever pressed Τέλος: the member on their own workout as before, or staff on a member's workout in the admin pages. That takes "WorkoutPlanRecordings_Add" and "WorkoutPlanRecordingsAdmin_View", the same as Start and Τέλος there. A workout that lapses after 3 hours is still never asked. The answers are still saved only once, whoever gives them.
+
+*The dialog.* The same dialog, with one line at the top, as in the admin's Start dialog: «Απαντάς για λογαριασμό του μέλους: <name>». The questions still speak to the member, so the admin can ask them as written. Under the problem box the line reads «Μπαίνει στο τέλος του ιατρικού ιστορικού του μέλους». The member's own dialog, and an admin's own workout, are unchanged.
+
+*Saving.* The answers are the member's: the tiredness and the problem flag go on the member's workout, and the problem at the end of the member's medical history, never the admin's. The entry looks the same as one the member wrote. With a problem, «Αποθήκευση και άνοιγμα ιστορικού» opens the member's profile in the admin pages on the Medical History tab, scrolled to the new entry. Staff who can't open member profiles (no "Users_View") get a plain «Αποθήκευση» that stays on the plan. «Όλα καλά» and «Παράλειψη» stay on the plan, as for the member.
+
+*Server.* `POST WorkoutPlanRecordings/Feedback/{id}` also takes the answers from a recordings admin, through the same check as Start and Τέλος (`WorkoutPlanRecordingService.cs`, `WorkoutPlanRecordingsController.cs`). Anyone else still gets "not authorized".
+
+The client side is in `WorkoutPlanFeedbackDialogComponent.tsx` and `WorkoutPlanRecordingActionsComponent.tsx`. 2 new texts in all 21 language files. 4 more tests (4,302 in all): the old "only the member answers" tests now check that an admin's answers go to the member's history, and that another member, or staff without the Add permission, are still refused. Each part of the server change was switched off in turn (6 changes), and a test caught every one.
+
+Checked on a test database with a made-up member (with a medical history), an admin, and a coach role with every admin permission except "Users_View":
+- The admin stopped the member's workout: the dialog with her name. 14 and a problem: saved, and her profile opened in the admin pages with the entry at the end, after her earlier text.
+- The admin: «Όλα καλά» saved and stayed on the plan. «Παράλειψη» after picking a number saved nothing.
+- The coach: the same dialog, with «Αποθήκευση» instead of opening the history. The entry went to her history.
+- The member's own Stop: no admin line, «Μπαίνει στο τέλος του ιατρικού σου ιστορικού», and her own profile opened with the new entry after the two the staff wrote.
+- The admin's own workout from the admin pages: no member line, as before.
+- Phone width: the name line wraps to three lines and the questions scroll under it, as in the admin's Start dialog.
 
 ## 15. Client package security update (free)
 

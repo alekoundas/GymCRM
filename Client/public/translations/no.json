@@ -516,5 +516,7 @@
   "_0_days": "{0} days",
   "_0_attendances": "{0} attendances",
   "Total": "Total",
-  "No attendances in this period": "No attendances in this period"
+  "No attendances in this period": "No attendances in this period",
+  "You are answering for the member": "You are answering for the member",
+  "It goes at the end of the medical history of the member": "It goes at the end of the medical history of the member"
 }

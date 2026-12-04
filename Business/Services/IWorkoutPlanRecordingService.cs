@@ -24,10 +24,11 @@ namespace Business.Services
 
         Task<WorkoutPlanRecordingResult> StopAsync(int recordingId, Guid callerId, bool callerIsAdmin);
 
-        // The member's answers after Stop: how tired they got and, when something went wrong,
-        // what - added to the end of their medical history. Only the member answers, never an
-        // admin for them, and only once, for a workout that was stopped.
-        Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, int tiredness, string? problem);
+        // The answers after Stop: how tired the member got and, when something went wrong,
+        // what - added to the end of the member's medical history. The member answers, or an
+        // admin (callerIsAdmin) who stopped it for them at the desk answers for them. Only
+        // once, for a workout that was stopped.
+        Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, bool callerIsAdmin, int tiredness, string? problem);
 
         // True while the recording is open and still inside the cut-off.
         bool IsRunning(WorkoutPlanRecording recording, DateTime nowUtc);

@@ -51,7 +51,8 @@ interface IField {
   // On the admin page the timer is driven for the member, by someone allowed to see
   // every member's recordings. The recording still belongs to the member.
   isAdminPage: boolean;
-  // Who the workout is recorded for, shown to the admin in the Start dialog.
+  // Who the workout is recorded for, shown to the admin in the Start dialog and in the
+  // questions after Stop.
   memberName?: string;
   onChanged?: () => void;
   // The deload week being trained right now, or null. The page pins it at the top.
@@ -85,7 +86,7 @@ export default function WorkoutPlanRecordingActionsComponent({
   const [isScreenOnRefused, setScreenOnRefused] = useState(false);
   // The workout whose 1-hour message is showing, until it is closed.
   const [hourAlertRecordingId, setHourAlertRecordingId] = useState<number | null>(null);
-  // The workout just stopped, while the dialog asks the member about it.
+  // The workout just stopped, while the dialog asks about it.
   const [feedbackRecording, setFeedbackRecording] =
     useState<WorkoutPlanRecordingDto | null>(null);
 
@@ -316,13 +317,10 @@ export default function WorkoutPlanRecordingActionsComponent({
     const stopped = await apiService.stopWorkoutPlanRecording(recordingId);
     setBusy(false);
 
-    // The questions are for the member. An admin who stops the workout for them at the
-    // desk gets none, and the server would refuse their answers anyway.
-    if (
-      stopped &&
-      stopped.userId.toLowerCase() === TokenService.getUserId()?.toLowerCase()
-    )
-      setFeedbackRecording(stopped);
+    // The questions follow every Stop pressed here: the member's own, or an admin's who
+    // stopped it for the member at the desk, and answers for them or skips. Whoever may
+    // stop a workout may answer for it.
+    if (stopped) setFeedbackRecording(stopped);
 
     // Also refreshed when Stop fails, which is usually because the other
     // device stopped it already.
@@ -334,6 +332,7 @@ export default function WorkoutPlanRecordingActionsComponent({
   const feedbackDialog = (
     <WorkoutPlanFeedbackDialogComponent
       recording={feedbackRecording}
+      memberName={memberName}
       onClose={() => setFeedbackRecording(null)}
     />
   );

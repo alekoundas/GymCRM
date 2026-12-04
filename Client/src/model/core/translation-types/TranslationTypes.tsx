@@ -522,6 +522,8 @@
   '_0_attendances': string;
   'Total': string;
   'No attendances in this period': string;
+  'You are answering for the member': string;
+  'It goes at the end of the medical history of the member': string;
     }
 
 

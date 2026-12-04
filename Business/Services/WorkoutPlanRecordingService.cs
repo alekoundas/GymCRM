@@ -295,7 +295,7 @@ namespace Business.Services
             return new WorkoutPlanRecordingResult { IsSucceed = true, Recording = recording };
         }
 
-        public async Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, int tiredness, string? problem)
+        public async Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, bool callerIsAdmin, int tiredness, string? problem)
         {
             if (tiredness < WorkoutPlanFeedbackRequestDto.LeastTiredness || tiredness > WorkoutPlanFeedbackRequestDto.MostTiredness)
                 return Fail(TranslationKeys.Invalid_data_provided);
@@ -308,8 +308,9 @@ namespace Business.Services
             if (recording == null)
                 return Fail(TranslationKeys.Requested_0_not_found, nameof(WorkoutPlanRecording));
 
-            // The member answers for themselves. An admin who stopped it for them gets no dialog.
-            if (recording.UserId != callerId)
+            // The member, or an admin answering for them, as the one who may stop it for them.
+            // Either way the answers and the problem are the member's.
+            if (recording.UserId != callerId && !callerIsAdmin)
                 return Fail(TranslationKeys.User_is_not_authorized_to_perform_this_action);
 
             // Asked once the workout is stopped. One still running has not been, and one that

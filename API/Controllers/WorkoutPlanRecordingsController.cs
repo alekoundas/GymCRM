@@ -94,8 +94,8 @@ namespace API.Controllers
             return new ApiResponse<WorkoutPlanRecordingDto>().SetSuccessResponse(_recordingService.ToDto(result.Recording, DateTime.UtcNow));
         }
 
-        // The member's answers in the dialog after Stop. Same permission as Stop, but their
-        // own workout only: the service refuses an admin answering for somebody else.
+        // The answers in the dialog after Stop. Same permissions as Stop: the member's own
+        // workout, or any member's for a recordings admin, who answers for them.
         [HttpPost("Feedback/{id}")]
         public async Task<ApiResponse<WorkoutPlanRecordingDto>> Feedback(int id, [FromBody] WorkoutPlanFeedbackRequestDto request)
         {
@@ -106,7 +106,8 @@ namespace API.Controllers
             if (callerId == null)
                 return new ApiResponse<WorkoutPlanRecordingDto>().SetErrorResponse(_localizer[TranslationKeys.User_is_not_loged_in]);
 
-            WorkoutPlanRecordingResult result = await _recordingService.SaveFeedbackAsync(id, callerId.Value, request.Tiredness, request.Problem);
+            WorkoutPlanRecordingResult result = await _recordingService.SaveFeedbackAsync(
+                id, callerId.Value, IsRecordingsAdmin(), request.Tiredness, request.Problem);
 
             if (!result.IsSucceed || result.Recording == null)
                 return new ApiResponse<WorkoutPlanRecordingDto>().SetErrorResponse(_localizer[result.ErrorKey, result.ErrorArgument]);
@@ -141,8 +142,8 @@ namespace API.Controllers
         }
 
         // Whoever may see every member's recordings may also read a member's start
-        // context and start and stop their workout for them. Start and Stop still
-        // need the Add permission as well.
+        // context, start and stop their workout for them, and answer the questions
+        // after it. Start, Stop and the answers still need the Add permission as well.
         private bool IsRecordingsAdmin()
         {
             return User.HasClaim("Permission", AdminViewClaim);

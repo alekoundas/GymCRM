@@ -260,7 +260,7 @@ namespace API.Tests.Controllers
                 return Task.FromResult(new WorkoutPlanRecordingResult { IsSucceed = true, ErrorKey = TranslationKeys.Invalid_data_provided });
             }
 
-            public Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, int tiredness, string? problem)
+            public Task<WorkoutPlanRecordingResult> SaveFeedbackAsync(int recordingId, Guid callerId, bool callerIsAdmin, int tiredness, string? problem)
             {
                 return Task.FromResult(new WorkoutPlanRecordingResult { IsSucceed = true, ErrorKey = TranslationKeys.Invalid_data_provided });
             }
@@ -338,15 +338,36 @@ namespace API.Tests.Controllers
             MariasHistory().ShouldBeEmpty();
         }
 
-        // An admin who stopped it for her does not answer for her either.
+        // At the desk: the admin who stopped it for her answers for her, and the problem goes
+        // to her history, not the admin's.
         [Fact]
-        public async Task Answering_is_for_the_member_alone()
+        public async Task An_admin_answers_for_the_member()
+        {
+            WorkoutPlanRecording recording = StoppedOne();
+            string day = TimeZoneInfo.ConvertTimeFromUtc(recording.StartedOn, TimeZoneInfo.FindSystemTimeZoneById("Europe/Athens"))
+                .ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+            ApiResult<WorkoutPlanRecordingDto> result = await AnswerAsync(Admin(_nikos), recording.Id, new { tiredness = 9, problem = "Dizzy after the squats" });
+
+            result.ShouldSucceed(English.Of(TranslationKeys.Answers_saved));
+            result.Value.Tiredness.ShouldBe(9);
+            result.Value.HadProblem.ShouldBe(true);
+
+            All().Single().Tiredness.ShouldBe(9);
+            MariasHistory().ShouldBe($"<p><strong>{day} · Legs</strong></p><p>Dizzy after the squats</p>");
+            Database.Read(db => db.Users.Single(x => x.Id == _nikos.Id)).MedicalHistory.ShouldBeEmpty();
+        }
+
+        // Another member is refused, and so is an admin without the Add permission that Stop
+        // needs too.
+        [Fact]
+        public async Task Answering_is_for_the_member_and_an_admin()
         {
             WorkoutPlanRecording recording = StoppedOne();
             object body = new { tiredness = 10, problem = "Shoulder" };
 
-            (await AnswerAsync(Admin(_nikos), recording.Id, body)).ShouldFail(English.NotAuthorized);
             (await AnswerAsync(Member(_nikos), recording.Id, body)).ShouldFail(English.NotAuthorized);
+            (await AnswerAsync(Caller.Of(_nikos, "WorkoutPlanRecordings_View", "WorkoutPlanRecordings_Edit", "WorkoutPlanRecordingsAdmin_View"), recording.Id, body)).ShouldFail(English.NotAuthorized);
             (await AnswerAsync(Caller.Of(_maria, "WorkoutPlanRecordings_View", "WorkoutPlanRecordings_Edit", "WorkoutPlanRecordingsAdmin_View"), recording.Id, body)).ShouldFail(English.NotAuthorized);
             (await AnswerAsync(Caller.WithNoId("WorkoutPlanRecordings_Add"), recording.Id, body)).ShouldFail(English.NotSignedIn);
             (await AnswerAsync(Member(_maria), 99, body)).ShouldFail(English.NotFound("WorkoutPlanRecording"));

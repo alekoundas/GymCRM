@@ -883,7 +883,7 @@ namespace Business.Tests.Services
             User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
             WorkoutPlanRecording recording = Stopped(member);
 
-            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, member.Id, 14, null);
+            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, member.Id, false, 14, null);
 
             result.IsSucceed.ShouldBeTrue();
             result.Recording.ShouldNotBeNull().Tiredness.ShouldBe(14);
@@ -904,7 +904,7 @@ namespace Business.Tests.Services
             User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
             WorkoutPlanRecording recording = Stopped(member);
 
-            (await _service.SaveFeedbackAsync(recording.Id, member.Id, 17, "  My right shoulder hurt  ")).IsSucceed.ShouldBeTrue();
+            (await _service.SaveFeedbackAsync(recording.Id, member.Id, false, 17, "  My right shoulder hurt  ")).IsSucceed.ShouldBeTrue();
 
             WorkoutPlanRecording saved = _database.Read(db => db.WorkoutPlanRecordings.Single());
             saved.Tiredness.ShouldBe(17);
@@ -919,7 +919,7 @@ namespace Business.Tests.Services
             WorkoutPlanRecording recording = Stopped(member);
             _database.Change(db => db.Users.Single(x => x.Id == _other.Id).MedicalHistory = "<p>Back</p>");
 
-            await _service.SaveFeedbackAsync(recording.Id, member.Id, 17, "Shoulder");
+            await _service.SaveFeedbackAsync(recording.Id, member.Id, false, 17, "Shoulder");
 
             MedicalHistoryOf(_other).ShouldBe("<p>Back</p>");
         }
@@ -933,7 +933,7 @@ namespace Business.Tests.Services
             User member = _seed.User(x => x.MedicalHistory = "<p>Knee</p>");
             WorkoutPlanRecording recording = Stopped(member);
 
-            (await _service.SaveFeedbackAsync(recording.Id, member.Id, 5, problem)).IsSucceed.ShouldBeTrue();
+            (await _service.SaveFeedbackAsync(recording.Id, member.Id, false, 5, problem)).IsSucceed.ShouldBeTrue();
 
             _database.Read(db => db.WorkoutPlanRecordings.Single()).HadProblem.ShouldBe(false);
             MedicalHistoryOf(member).ShouldBe("<p>Knee</p>");
@@ -949,7 +949,7 @@ namespace Business.Tests.Services
         {
             WorkoutPlanRecording recording = Stopped(_member);
 
-            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, _member.Id, tiredness, "Shoulder");
+            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, _member.Id, false, tiredness, "Shoulder");
 
             if (isTaken)
                 result.IsSucceed.ShouldBeTrue();
@@ -964,21 +964,39 @@ namespace Business.Tests.Services
         [Fact]
         public async Task A_recording_that_is_not_there_has_no_answers()
         {
-            ShouldFail(await _service.SaveFeedbackAsync(99, _member.Id, 10, null), TranslationKeys.Requested_0_not_found, "WorkoutPlanRecording");
+            ShouldFail(await _service.SaveFeedbackAsync(99, _member.Id, false, 10, null), TranslationKeys.Requested_0_not_found, "WorkoutPlanRecording");
         }
 
-        // An admin who stopped it for the member is somebody else too.
-        [Fact]
-        public async Task Only_the_member_answers()
+        // The member, or an admin who stopped it for them at the desk and answers for them.
+        // Somebody else is refused. Whoever answers, the problem goes to the member's history.
+        [Theory]
+        [InlineData(true, false, true)]
+        [InlineData(true, true, true)]
+        [InlineData(false, true, true)]
+        [InlineData(false, false, false)]
+        public async Task The_member_answers_and_an_admin_may_answer_for_them(bool isOwn, bool isAdmin, bool mayAnswer)
         {
             WorkoutPlanRecording recording = Stopped(_member);
 
-            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _other.Id, 10, "Shoulder"), TranslationKeys.User_is_not_authorized_to_perform_this_action);
+            WorkoutPlanRecordingResult result = await _service.SaveFeedbackAsync(recording.Id, isOwn ? _member.Id : _other.Id, isAdmin, 10, "Shoulder");
 
             WorkoutPlanRecording after = _database.Read(db => db.WorkoutPlanRecordings.Single());
-            after.Tiredness.ShouldBeNull();
-            after.HadProblem.ShouldBeNull();
-            MedicalHistoryOf(_member).ShouldBeEmpty();
+            if (mayAnswer)
+            {
+                result.IsSucceed.ShouldBeTrue();
+                after.Tiredness.ShouldBe(10);
+                after.HadProblem.ShouldBe(true);
+                MedicalHistoryOf(_member).ShouldBe("<p><strong>25/11/2026 · nov26 day2</strong></p><p>Shoulder</p>");
+            }
+            else
+            {
+                ShouldFail(result, TranslationKeys.User_is_not_authorized_to_perform_this_action);
+                after.Tiredness.ShouldBeNull();
+                after.HadProblem.ShouldBeNull();
+                MedicalHistoryOf(_member).ShouldBeEmpty();
+            }
+
+            MedicalHistoryOf(_other).ShouldBeEmpty();
         }
 
         [Theory]
@@ -989,7 +1007,7 @@ namespace Business.Tests.Services
         {
             WorkoutPlanRecording recording = _seed.Recording(_seed.Plan(_member), DateTime.UtcNow.AddMinutes(-minutesAgo));
 
-            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, 10, "Shoulder"), TranslationKeys.Invalid_data_provided);
+            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, false, 10, "Shoulder"), TranslationKeys.Invalid_data_provided);
 
             _database.Read(db => db.WorkoutPlanRecordings.Single()).Tiredness.ShouldBeNull();
             MedicalHistoryOf(_member).ShouldBeEmpty();
@@ -999,9 +1017,9 @@ namespace Business.Tests.Services
         public async Task The_answers_are_given_once()
         {
             WorkoutPlanRecording recording = Stopped(_member);
-            await _service.SaveFeedbackAsync(recording.Id, _member.Id, 12, "Shoulder");
+            await _service.SaveFeedbackAsync(recording.Id, _member.Id, false, 12, "Shoulder");
 
-            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, 3, "Shoulder"), TranslationKeys.The_answers_for_this_workout_are_already_saved);
+            ShouldFail(await _service.SaveFeedbackAsync(recording.Id, _member.Id, false, 3, "Shoulder"), TranslationKeys.The_answers_for_this_workout_are_already_saved);
 
             _database.Read(db => db.WorkoutPlanRecordings.Single()).Tiredness.ShouldBe(12);
             MedicalHistoryOf(_member).ShouldBe("<p><strong>25/11/2026 · nov26 day2</strong></p><p>Shoulder</p>");
