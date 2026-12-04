@@ -505,5 +505,15 @@
   "Single session": "Single session",
   "places": "places",
   "Disable": "Disable",
-  "Enable": "Enable"
+  "Enable": "Enable",
+  "Month": "Month",
+  "Year": "Year",
+  "Subscriptions added per week": "Subscriptions added per week",
+  "Subscriptions added per year": "Subscriptions added per year",
+  "Busiest days and hours": "Busiest days and hours",
+  "Top train groups": "Top train groups",
+  "_0_days": "{0} days",
+  "_0_attendances": "{0} attendances",
+  "Total": "Total",
+  "No attendances in this period": "No attendances in this period"
 }

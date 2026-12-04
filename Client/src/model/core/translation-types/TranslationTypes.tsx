@@ -512,6 +512,16 @@
   'places': string;
   'Disable': string;
   'Enable': string;
+  'Month': string;
+  'Year': string;
+  'Subscriptions added per week': string;
+  'Subscriptions added per year': string;
+  'Busiest days and hours': string;
+  'Top train groups': string;
+  '_0_days': string;
+  '_0_attendances': string;
+  'Total': string;
+  'No attendances in this period': string;
     }
 
 

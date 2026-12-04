@@ -6,6 +6,19 @@ export interface SubscriptionMonthDto {
   amount: number;
 }
 
+export interface SubscriptionWeekDto {
+  // The Monday the week starts on, as plain numbers for the same reason as a month.
+  year: number;
+  month: number;
+  day: number;
+  amount: number;
+}
+
+export interface SubscriptionYearDto {
+  year: number;
+  amount: number;
+}
+
 export interface SubscriptionBucketDto {
   // A band, not a label - the text is picked here so it can be translated.
   key: "ONE_OR_LESS" | "TWO_TO_FIVE" | "SIX_TO_TEN" | "ELEVEN_PLUS";
@@ -28,7 +41,10 @@ export interface SubscriptionPendingRequestDto {
 }
 
 export interface SubscriptionChartsDto {
+  // Each oldest first, ending with the current week, month or year.
+  weeklyApproved: SubscriptionWeekDto[];
   monthlyApproved: SubscriptionMonthDto[];
+  yearlyApproved: SubscriptionYearDto[];
   buckets: SubscriptionBucketDto[];
   topDebtors: SubscriptionDebtorDto[];
   oldestPendingRequests: SubscriptionPendingRequestDto[];

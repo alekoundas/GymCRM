@@ -3,7 +3,13 @@
     // Everything the two panels on the administrator's home page need, in one call.
     public class SubscriptionChartsDto
     {
+        // The lessons approved, added up three ways for the chart's week, month and year
+        // switch - each oldest first, ending with the current one.
+        public List<SubscriptionWeekDto> WeeklyApproved { get; set; } = new List<SubscriptionWeekDto>();
+
         public List<SubscriptionMonthDto> MonthlyApproved { get; set; } = new List<SubscriptionMonthDto>();
+
+        public List<SubscriptionYearDto> YearlyApproved { get; set; } = new List<SubscriptionYearDto>();
 
         public List<SubscriptionBucketDto> Buckets { get; set; } = new List<SubscriptionBucketDto>();
 
@@ -22,6 +28,25 @@
         public int Year { get; set; }
 
         public int Month { get; set; }
+
+        public int Amount { get; set; }
+    }
+
+    public class SubscriptionWeekDto
+    {
+        // The Monday the week starts on, as plain numbers for the same reason as a month.
+        public int Year { get; set; }
+
+        public int Month { get; set; }
+
+        public int Day { get; set; }
+
+        public int Amount { get; set; }
+    }
+
+    public class SubscriptionYearDto
+    {
+        public int Year { get; set; }
 
         public int Amount { get; set; }
     }

@@ -3,6 +3,31 @@ ApiResponse<TEntity>
   isSucceed: yes or no, only sent
   messages: Dictionary<text, text[]>, only sent
 
+AttendanceChartsDto
+  periods: AttendancePeriodDto[]
+
+AttendancePeriodDto
+  days: number
+  slots: AttendanceSlotDto[]
+  topTrainGroups: AttendanceTrainGroupDto[]
+  total: number
+
+AttendanceSlotDto
+  count: number
+  dayOfWeek: number
+  hour: number
+  minute: number
+
+AttendanceTrainGroupDto
+  categoryColor: text
+  categoryId: number?
+  count: number
+  hour: number?
+  minute: number?
+  title: text
+  trainGroupId: number?
+  trainerFullName: text
+
 AutoCompleteDto<TEntity>
   searchValue: text
   skip: number
@@ -11,6 +36,7 @@ AutoCompleteDto<TEntity>
   totalRecords: number
 
 ChartDataDto
+  attendances: AttendanceChartsDto
   availableEmails: number
   dailyEmails: DailyEmailCountDto[]
   subscriptions: SubscriptionChartsDto
@@ -237,6 +263,8 @@ SubscriptionChartsDto
   monthlyApproved: SubscriptionMonthDto[]
   oldestPendingRequests: SubscriptionPendingRequestDto[]
   topDebtors: SubscriptionDebtorDto[]
+  weeklyApproved: SubscriptionWeekDto[]
+  yearlyApproved: SubscriptionYearDto[]
 
 SubscriptionDebtorDto
   balance: number
@@ -269,6 +297,16 @@ SubscriptionPendingRequestDto
 
 SubscriptionStatusEnum
   PENDING, APPROVED, REJECTED
+
+SubscriptionWeekDto
+  amount: number
+  day: number
+  month: number
+  year: number
+
+SubscriptionYearDto
+  amount: number
+  year: number
 
 TimeSlotRecurrenceDateDto
   attendanceId: number?

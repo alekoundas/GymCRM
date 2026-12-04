@@ -505,5 +505,15 @@
   "Single session": "Μεμονωμένη",
   "places": "θέσεις",
   "Disable": "Απενεργοποίηση",
-  "Enable": "Ενεργοποίηση"
+  "Enable": "Ενεργοποίηση",
+  "Month": "Μήνας",
+  "Year": "Έτος",
+  "Subscriptions added per week": "Συνδρομές ανά εβδομάδα",
+  "Subscriptions added per year": "Συνδρομές ανά έτος",
+  "Busiest days and hours": "Πιο γεμάτες ημέρες και ώρες",
+  "Top train groups": "Ομάδες με τις περισσότερες παρουσίες",
+  "_0_days": "{0} ημέρες",
+  "_0_attendances": "{0} παρουσίες",
+  "Total": "Σύνολο",
+  "No attendances in this period": "Καμία παρουσία σε αυτό το διάστημα"
 }

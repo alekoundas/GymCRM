@@ -13,7 +13,7 @@ Agreed with the owner in November 2026. Items are built one at a time, in the or
 | 5a | Deload week | 40 | [x] |
 | 5b | Sound at 1 hour, keep screen on | 20 | [x] |
 | 9 | Dialog after Stop: tiredness 1-20, then "any problem?" | 40 | [x] |
-| 4 | Admin statistics | 40 | [ ] |
+| 4 | Admin statistics | 40 | [x] |
 | 12 | Email fixes and a review of every app email | free | [x] |
 | 13 | Modern train-group dialog on the admin calendar | free | [x] |
 | 14 | Category column in the admin train-groups list | free | [x] |
@@ -296,6 +296,49 @@ On the existing admin charts page (`pages/administrator/ChartsComponent.tsx`):
 - Busiest days and hours: a weekday × hour grid counting attendances.
 - Top train groups by attendance.
 - The last two share a 30 / 90 / 365-day selector, starting at 90 days.
+
+**Done.** No migration. The server side is in `API/Controllers/ChartsController.cs` with the new `Core/Dtos/Chart/AttendanceChartsDto.cs`, and the page in `Client/src/pages/administrator/`: `ChartsComponent.tsx` and the new `AttendanceChartsComponent.tsx`.
+
+*Who sees what.* The subscription panels are unchanged: they need "SubscriptionsAdmin_View". The new attendance card needs "TrainGroups_View", the permission the attendances list itself asks for. So administrators and trainers see it (trainers already reach this page from the Admin menu), and nobody sees counts the list would hide from them.
+
+*Subscriptions over time.* «Εβδομάδα / Μήνας / Έτος» beside the title, starting on «Μήνας» as before. It counts the lessons approved, like the old monthly chart, and no money:
+- 12 weeks, Monday to Sunday, each labelled by its Monday («2/11»), with the whole week in the tooltip («2/11 – 8/11»);
+- 12 months;
+- every year from the first one with an approval, the last 10 at most.
+
+Each ends with the current week, month or year, and one with nothing approved shows as an empty place rather than being skipped. Fixed on the way: approvals are now counted on the gym's calendar. Before, one approved just after midnight Greek time on the 1st counted in the month before.
+
+*Busiest days and hours.* A timetable with the days across, Monday first, and the times sessions start at down the side. Only times that had anybody get a row. Each cell shows its count, shaded as strongly as it is busy, and names its day and time on hover; each time and each day has its total.
+- The time is the one the session had on the day, copied down with the attendance, so a group moved from 18:00 to 19:15 keeps its earlier sessions at 18:00.
+- The day is the gym's day.
+- A session written in by hand with no time counts in the card's total but has no cell. That is why the grid has no total of totals: it would differ from the card's.
+
+*Top train groups.* The ten with the most attendances in the period, each with its category colour, time, trainer, a bar and its count. A group that still exists shows its name, time and trainer as they are now, and counts all its sessions, also those from before a rename or a move. A deleted group, or a session written in by hand, shows the name, time and trainer copied down on the day, with «Διαγραμμένη» as on the attendances page. Equal counts go by name, then time.
+
+*The period.* «30 ημέρες / 90 ημέρες / 365 ημέρες» beside the card's title, starting on 90, with «1.201 παρουσίες» under it. Each counts back from today, today included. The server sends all three at once, so switching is instant.
+
+*Narrow screens.* The week and the list sit side by side from 1,200 px; below that the list goes under the week, because next to the admin menu a laptop is too narrow for both. On a phone the week scrolls sideways while the times stay in place, and the names in the list wrap instead of being cut off.
+
+Counts are written as the app's language writes them (1.201 in Greek). 10 new texts in all 21 language files (Greek and English; the others show English for now); «Εβδομάδα» was already there. 40 more tests (4,298 in all): 16 for the charts, and 24 from the four checks every Core class gets, for the six new ones. The approved list of answers (`Contracts/Answers`) has the new fields. Each part of the server change was switched off in turn (33 changes), and a test caught 30 of them, one only after a test was added for it (a grant dated after this year). The other three cannot change what a test sees:
+- two read the stored clock without its step to UTC, which makes no difference in the tests or on the server, both on UTC. The browser check, on a computer on Greek time, covered them: the grid's times matched the calendar's.
+- one loads a day more than the longest period, which every period then leaves out.
+
+Checked on a test database with made-up members, ten groups and a year of attendances and approvals: one group stopped 40 days ago, one started 50 days ago, an old group was deleted 100 days ago, and one session was written in by hand with no time.
+- Every total, grid cell and top list, and every weekly, monthly and yearly sum, matched a count made separately from the database.
+- 30, 90 and 365 days; «Εβδομάδα», «Μήνας» and «Έτος», and the week tooltip.
+- The stopped group missing from the last 30 days; the deleted group and the hand-written session with their tag.
+- 1,024 px with the menu open, phone width, a dark and a light theme.
+
+The check found and fixed:
+- The server leaves out empty fields, and the page looked for them the wrong way: a deleted group would have shown no tag, a session with no time would have broken the list, and a group with no category would have taken a wrong colour.
+- The grid's total of totals (1.200) disagreed with the card's (1.201) because of the hand-written session; it is gone.
+- Counts had no thousands separator.
+- At 1,024 px with the menu open, Sunday and the totals were cut off at the side. On a phone the times scrolled away with the days, and the names in the list were cut to two or three letters.
+
+Noted, not changed (each could be a new item):
+- A session written in by hand shows «Διαγραμμένη» in the list, as on the attendances page: neither can tell it from a deleted group.
+- On a phone the admin menu keeps a column of icons, which leaves every admin page about 220 px wide. The week needs about 380, so it scrolls.
+- The admin home page scrolls sideways by about 9 px at every width: the page's outer grid is wider than its frame. It did so before this item.
 
 ## 12. Email fixes and a review of every app email (free)
 

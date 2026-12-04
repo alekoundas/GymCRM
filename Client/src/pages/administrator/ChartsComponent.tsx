@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
 import { Card } from "primereact/card";
 import { Tag } from "primereact/tag";
+import { SelectButton } from "primereact/selectbutton";
 import { ChartData } from "../../model/core/chart/ChartData";
 import { Chart } from "primereact/chart";
 import { useApiService } from "../../services/ApiService";
 import { useTranslator } from "../../services/TranslatorService";
+import { LocalStorageService } from "../../services/LocalStorageService";
 import { SubscriptionBucketDto } from "../../model/entities/subscription/SubscriptionChartsDto";
 import SubscriptionBalanceTag from "../subscription/SubscriptionBalanceTag";
+import AttendanceChartsComponent from "./AttendanceChartsComponent";
+
+type SubscriptionPeriod = "WEEK" | "MONTH" | "YEAR";
 
 // A floor, not a fixed height. The chart is a flex child that takes whatever the card
 // has spare, so a row of cards lines up and no panel is left half empty; this only
@@ -31,6 +36,9 @@ const BAD = "#F87171";
 
 export default function ChartsComponent() {
   const [chartData, setChartData] = useState<ChartData | null>(null);
+  // The subscriptions chart opens on months, as it always has.
+  const [subscriptionPeriod, setSubscriptionPeriod] =
+    useState<SubscriptionPeriod>("MONTH");
   const apiService = useApiService();
   const { t } = useTranslator();
 
@@ -132,12 +140,82 @@ export default function ChartsComponent() {
 
   const subscriptions = chartData.subscriptions;
 
+  // Dates in the app's language rather than the browser's, as the booking page has them.
+  const language = LocalStorageService.getLanguage() ?? "el";
+
   // Short month and a two digit year: twelve of them have to sit side by side.
   const monthLabel = (year: number, month: number): string =>
-    new Date(year, month - 1, 1).toLocaleDateString(undefined, {
+    new Date(year, month - 1, 1).toLocaleDateString(language, {
       month: "short",
       year: "2-digit",
     });
+
+  const dayAndMonth = (date: Date): string =>
+    date.toLocaleDateString(language, { day: "numeric", month: "numeric" });
+
+  // The bars of the chosen period, and the fuller name each gets in its tooltip: a week
+  // is labelled by its Monday and spelled out to its Sunday on hover.
+  const subscriptionSeries = ((): {
+    labels: string[];
+    titles: string[];
+    amounts: number[];
+  } => {
+    if (!subscriptions) return { labels: [], titles: [], amounts: [] };
+
+    if (subscriptionPeriod === "WEEK") {
+      const mondays = subscriptions.weeklyApproved.map(
+        (x) => new Date(x.year, x.month - 1, x.day)
+      );
+      return {
+        labels: mondays.map(dayAndMonth),
+        titles: mondays.map(
+          (x) =>
+            `${dayAndMonth(x)} – ${dayAndMonth(new Date(x.getFullYear(), x.getMonth(), x.getDate() + 6))}`
+        ),
+        amounts: subscriptions.weeklyApproved.map((x) => x.amount),
+      };
+    }
+
+    if (subscriptionPeriod === "YEAR") {
+      const years = subscriptions.yearlyApproved.map((x) => x.year.toString());
+      return {
+        labels: years,
+        titles: years,
+        amounts: subscriptions.yearlyApproved.map((x) => x.amount),
+      };
+    }
+
+    return {
+      labels: subscriptions.monthlyApproved.map((x) => monthLabel(x.year, x.month)),
+      titles: subscriptions.monthlyApproved.map((x) =>
+        new Date(x.year, x.month - 1, 1).toLocaleDateString(language, {
+          month: "long",
+          year: "numeric",
+        })
+      ),
+      amounts: subscriptions.monthlyApproved.map((x) => x.amount),
+    };
+  })();
+
+  const subscriptionTitles: Record<SubscriptionPeriod, string> = {
+    WEEK: t("Subscriptions added per week"),
+    MONTH: t("Subscriptions added per month"),
+    YEAR: t("Subscriptions added per year"),
+  };
+
+  const subscriptionOptions = {
+    ...axisOptions,
+    plugins: {
+      ...axisOptions.plugins,
+      tooltip: {
+        ...axisOptions.plugins.tooltip,
+        callbacks: {
+          title: (items: { dataIndex: number }[]) =>
+            items.length > 0 ? subscriptionSeries.titles[items[0].dataIndex] : "",
+        },
+      },
+    },
+  };
 
   const bucketLabel = (bucket: SubscriptionBucketDto): string => {
     switch (bucket.key) {
@@ -152,11 +230,9 @@ export default function ChartsComponent() {
     }
   };
 
-  const monthlySubscriptionsData = {
-    labels: subscriptions?.monthlyApproved.map((x) => monthLabel(x.year, x.month)) ?? [],
-    datasets: [
-      bar(t("Subscriptions"), subscriptions?.monthlyApproved.map((x) => x.amount) ?? [], ACCENT),
-    ],
+  const subscriptionsData = {
+    labels: subscriptionSeries.labels,
+    datasets: [bar(t("Subscriptions"), subscriptionSeries.amounts, ACCENT)],
   };
 
   const bucketsData = {
@@ -240,7 +316,20 @@ export default function ChartsComponent() {
             <Card
               className="h-full"
               pt={cardPassThrough}
-              title={t("Subscriptions added per month")}
+              title={
+                <div className="flex flex-wrap align-items-center justify-content-between gap-2">
+                  <span>{subscriptionTitles[subscriptionPeriod]}</span>
+                  <SelectButton
+                    value={subscriptionPeriod}
+                    onChange={(e) => e.value && setSubscriptionPeriod(e.value)}
+                    options={[
+                      { label: t("Week"), value: "WEEK" },
+                      { label: t("Month"), value: "MONTH" },
+                      { label: t("Year"), value: "YEAR" },
+                    ]}
+                  />
+                </div>
+              }
             >
               <div
                 className="flex-1"
@@ -248,8 +337,8 @@ export default function ChartsComponent() {
               >
                 <Chart
                   type="bar"
-                  data={monthlySubscriptionsData}
-                  options={axisOptions}
+                  data={subscriptionsData}
+                  options={subscriptionOptions}
                   style={{ height: "100%" }}
                 />
               </div>
@@ -343,6 +432,12 @@ export default function ChartsComponent() {
             </Card>
           </div>
         </>
+      )}
+
+      {chartData.attendances && (
+        <div className="col-12">
+          <AttendanceChartsComponent attendances={chartData.attendances} />
+        </div>
       )}
     </div>
   );
